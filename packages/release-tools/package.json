@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Build-time AIT artifact guards and Sampo lockstep release helpers.",
+  "license": "MIT",
   "exports": {
     "./ait": "./src/ait.mjs",
     "./sampo": "./src/sampo.mjs",

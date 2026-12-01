@@ -161,3 +161,7 @@ GHCR release tags.
 See `docs/en/versioning.md` and `docs/en/sampo-release-notes.md` for the detailed release,
 release-note, and image tag policy. See `docs/ko/versioning.md` and
 `docs/ko/sampo-release-notes.md` for the Korean translation.
+
+## License
+
+[MIT](LICENSE) © imjlk
