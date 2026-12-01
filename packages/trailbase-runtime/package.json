@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Shared TrailBase runtime helpers for AppsInToss consumer services.",
+  "license": "MIT",
   "exports": {
     "./production-env": "./src/production-env.mjs",
     "./dev-runner": "./src/dev-runner.mjs",

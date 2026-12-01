@@ -156,3 +156,7 @@ Changeset이 `main`에 들어가면 `Sampo release` workflow가 `release/main` �
 자세한 릴리스, 릴리스 노트, 이미지 태그 정책은 `docs/en/versioning.md`와
 `docs/en/sampo-release-notes.md`를 참고하세요. 한글 문서는 `docs/ko/versioning.md`와
 `docs/ko/sampo-release-notes.md`에 있습니다.
+
+## 라이선스
+
+[MIT](LICENSE) © imjlk

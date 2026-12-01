@@ -1,6 +1,7 @@
 {
   "name": "@trailbase-apps-in-toss-kit/toss-mtls-client-proxy",
   "version": "0.8.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "dependencies": {

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Maintenance-mode React Native Apps in Toss SDK bridge helpers for TrailBase consumer apps; new client work targets ait-web.",
+  "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
     "./analytics": "./src/analytics.ts",
