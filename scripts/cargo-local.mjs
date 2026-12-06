@@ -2,7 +2,8 @@
 import { spawn } from 'node:child_process';
 import { homedir, platform, arch } from 'node:os';
 import path from 'node:path';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 // Parse only documented Cargo global options, never guess where an option value ends.
@@ -22,7 +23,47 @@ function cargoCommand(args) {
   throw new Error('A Cargo command is required');
 }
 
-export function cargoInvocation(argv, env = process.env, host = { home: homedir(), platform: platform(), arch: arch() }) {
+// Cargo names a workspace crate's output by its path relative to the workspace root and
+// treats it as fresh when no source file is newer than the last build. Checkouts of one
+// layout that share a target can therefore run each other's code: a worktree or
+// `git archive` extraction whose files predate another checkout's build is not rebuilt.
+// The default target is keyed by the workspace root's real path and directory identity,
+// so a checkout recreated at the same path does not inherit the old output either.
+export function checkoutTargetName(args, commandIndex, cwd) {
+  const separator = args.indexOf('--');
+  const end = separator < 0 ? args.length : separator;
+  let start = cwd;
+  for (let i = 0; i < commandIndex; i++) {
+    if (args[i] === '-C') start = path.resolve(start, args[++i]);
+    else if (/^-C./.test(args[i])) start = path.resolve(start, args[i].slice(2));
+  }
+  let manifest;
+  for (let i = 0; i < end; i++) {
+    if (args[i] === '--manifest-path') manifest = args[++i];
+    else if (args[i].startsWith('--manifest-path=')) manifest = args[i].slice('--manifest-path='.length);
+    else continue;
+    if (!manifest) throw new Error('--manifest-path requires a value');
+  }
+  if (manifest) start = path.dirname(path.resolve(start, manifest));
+  // Approximate Cargo's root search: the nearest manifest declaring [workspace], else the nearest manifest.
+  let root;
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    let text;
+    try { text = readFileSync(path.join(dir, 'Cargo.toml'), 'utf8'); } catch { text = undefined; }
+    if (text !== undefined) {
+      root ??= dir;
+      if (/^\s*\[\s*workspace\s*[.\]]/m.test(text)) { root = dir; break; }
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  root ??= start;
+  let identity = '';
+  try { root = realpathSync(root); identity = String(statSync(root, { bigint: true }).ino); } catch { /* Cargo reports a missing directory */ }
+  const name = path.basename(root).replace(/[^\w.-]+/g, '_').slice(0, 40) || 'root';
+  return `${name}-${createHash('sha256').update(`${root}\0${identity}`).digest('hex').slice(0, 16)}`;
+}
+
+export function cargoInvocation(argv, env = process.env, host = { home: homedir(), platform: platform(), arch: arch(), cwd: process.cwd() }) {
   if (host.platform === 'win32') throw new Error('Native Windows is not supported by this process-group runner. Run it inside WSL instead.');
   const args = [...argv];
   let ephemeral = false;
@@ -51,7 +92,8 @@ export function cargoInvocation(argv, env = process.env, host = { home: homedir(
     const base = next.XDG_CACHE_HOME || path.join(host.home, '.cache');
     if (!path.isAbsolute(base)) throw new Error('XDG_CACHE_HOME must be absolute');
     const architecture = host.arch === 'x64' ? 'x86_64' : host.platform === 'linux' && host.arch === 'arm64' ? 'aarch64' : host.arch;
-    next.CARGO_TARGET_DIR = path.join(base, 'ait-kit', 'cargo-target', `${({ darwin: "Darwin", linux: "Linux", win32: "Windows_NT" })[host.platform] ?? host.platform}-${architecture}`);
+    const system = `${({ darwin: "Darwin", linux: "Linux", win32: "Windows_NT" })[host.platform] ?? host.platform}-${architecture}`;
+    next.CARGO_TARGET_DIR = path.join(base, 'ait-kit', 'cargo-target-by-checkout', system, checkoutTargetName(args, commandIndex, host.cwd ?? process.cwd()));
   }
   if (!fullDebug) {
     next.CARGO_PROFILE_DEV_DEBUG ??= 'line-tables-only';

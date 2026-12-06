@@ -2,16 +2,60 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { cargoInvocation, metadataInvocation } from './cargo-local.mjs';
+import { cargoInvocation, checkoutTargetName, metadataInvocation } from './cargo-local.mjs';
 const host = { home: '/home/test', platform: 'darwin', arch: 'arm64' };
+const defaultRoot = (system) => path.join(host.home, '.cache/ait-kit/cargo-target-by-checkout', system);
 test('default cache and lightweight dev profiles; release remains unchanged', () => {
   const result = cargoInvocation(['--', 'build', '--release'], {}, host);
-  assert.equal(result.env.CARGO_TARGET_DIR, path.join(host.home, '.cache/ait-kit/cargo-target/Darwin-arm64'));
+  assert.equal(path.dirname(result.env.CARGO_TARGET_DIR), defaultRoot('Darwin-arm64'));
   assert.equal(result.env.CARGO_PROFILE_DEV_DEBUG, 'line-tables-only');
   assert.equal(result.env.CARGO_PROFILE_TEST_DEBUG, 'line-tables-only');
   assert.equal(result.env.CARGO_PROFILE_RELEASE_DEBUG, undefined);
   assert.equal(result.env.CARGO_INCREMENTAL, undefined);
   assert.deepEqual(result.args, ['build', '--release']);
+});
+test('default target is per checkout: one per workspace root, never shared by copies of one layout', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, realpathSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const root = mkdtempSync(path.join(tmpdir(), 'cargo-checkout-key-'));
+  try {
+    const checkout = (name) => {
+      const dir = path.join(root, name);
+      mkdirSync(path.join(dir, 'crates/member/src'), { recursive: true });
+      writeFileSync(path.join(dir, 'Cargo.toml'), '[workspace.package]\nedition = "2024"\n\n[workspace]\nmembers = ["crates/member"]\n');
+      writeFileSync(path.join(dir, 'crates/member/Cargo.toml'), '[package]\nname = "member"\n');
+      return dir;
+    };
+    const first = checkout('repo');
+    const second = checkout('worktree with spaces');
+    const target = (args, cwd) => cargoInvocation(['--', ...args], {}, { ...host, cwd }).env.CARGO_TARGET_DIR;
+    const key = target(['test'], first);
+    assert.equal(path.dirname(key), defaultRoot('Darwin-arm64'));
+    assert.match(path.basename(key), /^repo-[0-9a-f]{16}$/);
+    // Any entry point into one checkout resolves to the same workspace root.
+    assert.equal(target(['test'], path.join(first, 'crates/member/src')), key);
+    assert.equal(target(['test', '--manifest-path', 'repo/crates/member/Cargo.toml'], root), key);
+    assert.equal(target(['--manifest-path=crates/member/Cargo.toml', 'check'], first), key);
+    assert.equal(target(['-C', first, 'check'], root), key);
+    assert.equal(target(['target-dir', '--manifest-path', path.join(first, 'Cargo.toml')], tmpdir()), key);
+    assert.equal(target(['run', '--', '--manifest-path', 'elsewhere/Cargo.toml'], first), key);
+    if (process.platform !== 'win32') {
+      symlinkSync(first, path.join(root, 'link'));
+      assert.equal(target(['test'], path.join(root, 'link')), key);
+    }
+    // An identical layout elsewhere (worktree, clone, archive extraction) gets its own target.
+    const other = target(['test'], second);
+    assert.notEqual(other, key);
+    assert.match(path.basename(other), /^worktree_with_spaces-[0-9a-f]{16}$/);
+    // Without a workspace manifest the key falls back to the nearest package, then to the real directory.
+    const bare = path.join(root, 'bare');
+    mkdirSync(path.join(bare, 'pkg/src'), { recursive: true });
+    writeFileSync(path.join(bare, 'pkg/Cargo.toml'), '[package]\nname = "pkg"\n');
+    assert.equal(checkoutTargetName(['check'], 0, path.join(bare, 'pkg/src')), checkoutTargetName(['check'], 0, path.join(bare, 'pkg')));
+    assert.match(checkoutTargetName(['help'], 0, bare), /^bare-[0-9a-f]{16}$/);
+    assert.equal(checkoutTargetName(['help'], 0, bare), checkoutTargetName(['help'], 0, realpathSync(bare)));
+    assert.throws(() => target(['check', '--manifest-path'], first), /requires a value/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 test('preserves explicit settings and Cargo CLI target override', () => {
   const env = { CARGO_TARGET_DIR: '/custom', CARGO_PROFILE_DEV_DEBUG: '2', CARGO_INCREMENTAL: '1' };
@@ -71,7 +115,7 @@ test('Cargo global options cannot bypass the clean guard', () => {
   assert.throws(() => cargoInvocation(['--', '--unknown', 'value', 'clean'], {}, host), /Unsupported/);
 });
 test('Linux ARM cache matches uname and both Cargo target environment variables are respected', () => {
-  assert.equal(cargoInvocation(['check'], {}, { ...host, platform: 'linux' }).env.CARGO_TARGET_DIR, path.join(host.home, '.cache/ait-kit/cargo-target/Linux-aarch64'));
+  assert.equal(path.dirname(cargoInvocation(['check'], {}, { ...host, platform: 'linux' }).env.CARGO_TARGET_DIR), defaultRoot('Linux-aarch64'));
   const env = { CARGO_BUILD_TARGET_DIR: '/alternate' };
   assert.equal(cargoInvocation(['check'], env, host).env.CARGO_TARGET_DIR, undefined);
   assert.equal(cargoInvocation(['check'], env, host).env.CARGO_BUILD_TARGET_DIR, '/alternate');
@@ -131,7 +175,7 @@ test('explicit Cargo config retains Cargo directory selection without a wrapper 
   }
   const configured = cargoInvocation(['--', 'check', '--config', 'file.toml'], { CARGO_TARGET_DIR: '/environment' }, host);
   assert.equal(configured.env.CARGO_TARGET_DIR, '/environment');
-  assert.equal(cargoInvocation(['--', 'run', '--', '--config', 'application.toml'], {}, host).env.CARGO_TARGET_DIR, path.join(host.home, '.cache/ait-kit/cargo-target/Darwin-arm64'));
+  assert.equal(path.dirname(cargoInvocation(['--', 'run', '--', '--config', 'application.toml'], {}, host).env.CARGO_TARGET_DIR), defaultRoot('Darwin-arm64'));
 });
 
 test('rejects custom aliases, built-in alias abbreviations and external plugins before Cargo runs', () => {
