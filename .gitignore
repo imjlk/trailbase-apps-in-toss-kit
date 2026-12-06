@@ -1,5 +1,5 @@
 /target/
-/.DS_Store
+.DS_Store
 /.local-consumers.md
 /node_modules/
 /bun.lockb
@@ -19,4 +19,3 @@
 *.pfx
 /mtls/
 /certs/
-docs/.DS_Store
