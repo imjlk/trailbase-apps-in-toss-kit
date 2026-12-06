@@ -26,6 +26,14 @@ when intentionally adopting the shared directory.
 
 Before adopting it:
 
+- Never share one target between checkouts of the same workspace (worktrees,
+  clones or `git archive` extractions). Cargo names a workspace crate's output by
+  its path relative to the workspace root and rebuilds it only when a source file
+  is newer than the last build. A checkout whose files predate another checkout's
+  build reports the crate `Fresh` and runs that other build's code. Repositories
+  whose workspace crates share a name, version and relative path collide the same
+  way. Give each checkout its own target, as the kit runner below does by default,
+  or touch the checkout's sources before building.
 - Find consumer scripts and Docker COPY commands that assume `target/`. Read the
   actual target directory from `cargo metadata --format-version 1 --no-deps`
   using the same environment and manifest as the build, or use Cargo JSON
@@ -62,7 +70,18 @@ node scripts/cargo-local.mjs -- target-dir --manifest-path apps/trailbase/wasm/C
 node scripts/cargo-cache-report.mjs /absolute/checkouts /absolute/shared-cache
 ```
 
-The default target matches the OS/architecture path above. Explicit `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, and Cargo
+The default target is one directory per checkout, under
+`${XDG_CACHE_HOME:-$HOME/.cache}/ait-kit/cargo-target-by-checkout/<OS>-<arch>/` and named
+after the workspace root plus a hash of its real path and directory identity. The runner finds that
+root from the working directory, `-C` or `--manifest-path`, like Cargo, so repeated runs and
+`target-dir` in one checkout use the same target. Another checkout, worktree or extraction gets its
+own target and compiles its own dependencies once; a directory recreated at the same path usually
+does too. This prevents the cross-checkout stale build described above. Inside one target Cargo still
+judges freshness by mtime: replacing a checkout's files in place with older timestamps, for example
+extracting `git archive` over an existing checkout, can leave stale output, as with a checkout-local
+`target/`. Extract into a new directory or touch the files. Targets of deleted checkouts stay until
+retired: find them with the report below. The runner no longer uses the earlier shared
+`cargo-target/<OS>-<arch>` directory and does not migrate or delete it. Explicit `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, and Cargo
 `--target-dir` win (Cargo retains its own precedence between them). The runner defaults dev/test debug info to `line-tables-only`, retaining stack
 trace file/line information but not detailed variable inspection. `--full-debug` leaves the normal
 workspace/environment debug settings alone. Release profile settings never change. `--ephemeral`

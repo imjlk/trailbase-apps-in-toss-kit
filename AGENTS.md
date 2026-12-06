@@ -12,8 +12,8 @@ and a submodule bump never updates them.
 changesets for shipped source, the `ait-rn` freeze, version pins, and scans for
 consumer names and secrets. When a check fails, its message states the rule.
 Run the tests for what you touched. For Cargo, use `scripts/cargo-local.mjs`
-(see `docs/en/build-cache.md`), and never clean the shared target while another
-build is running.
+(see `docs/en/build-cache.md`; its default target is per checkout), and never
+clean a target while another build is running.
 
 ## Judgment
 

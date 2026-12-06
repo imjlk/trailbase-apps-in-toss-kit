@@ -24,6 +24,12 @@ IDE에 자동 적용되지 않습니다. Cargo의 명시적 `--target-dir`이 �
 
 적용 전 다음을 확인합니다.
 
+- 같은 workspace의 체크아웃(worktree, clone, `git archive` 추출본)끼리 target 하나를 공유하지
+  않습니다. Cargo는 workspace crate 산출물 이름을 workspace 루트 기준 상대 경로로 정하고, 소스
+  파일이 마지막 빌드보다 새로울 때만 다시 빌드합니다. 다른 체크아웃의 빌드보다 파일 시각이
+  오래된 체크아웃은 crate를 `Fresh`로 판단하고 다른 빌드의 코드를 실행합니다. workspace crate의
+  이름·버전·상대 경로가 같은 저장소끼리도 같은 방식으로 충돌합니다. 아래 Kit 실행기의 기본값처럼
+  체크아웃마다 target을 따로 두거나, 빌드 전에 체크아웃 소스의 시각을 갱신(touch)합니다.
 - `target/`을 가정하는 복사 스크립트와 Docker COPY를 찾습니다. 빌드와 같은 환경·manifest로
   `cargo metadata --format-version 1 --no-deps`를 실행해 실제 target 경로를 읽거나 Cargo JSON의
   `compiler-artifact`에서 정확한 산출물 경로를 가져옵니다.
@@ -56,7 +62,17 @@ node scripts/cargo-local.mjs -- target-dir --manifest-path apps/trailbase/wasm/C
 node scripts/cargo-cache-report.mjs /absolute/checkouts /absolute/shared-cache
 ```
 
-기본 target은 위 OS/아키텍처별 경로와 같습니다. 기존 `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`과 Cargo `--target-dir`이
+기본 target은 체크아웃마다 하나이며
+`${XDG_CACHE_HOME:-$HOME/.cache}/ait-kit/cargo-target-by-checkout/<OS>-<arch>/` 아래에 workspace 루트
+이름과 그 실제 경로·디렉터리 식별자의 해시로 만듭니다. 실행기는 Cargo처럼 작업 디렉터리, `-C`,
+`--manifest-path`에서 루트를 찾으므로 한 체크아웃에서 반복 실행하거나 `target-dir`을 호출해도 같은
+target을 사용합니다. 다른 체크아웃, worktree, 추출본은 각자 target을 받고 의존성을 한 번씩 따로
+컴파일하며, 같은 경로에 다시 만든 디렉터리도 대개 새 target을 받습니다. 이로써 위에서 설명한 체크아웃 간
+오래된 빌드 재사용을 막습니다. 하나의 target 안에서는 Cargo가 여전히 mtime으로 최신 여부를 판단하므로,
+기존 체크아웃 위에 `git archive`를 풀어 넣는 것처럼 더 오래된 시각의 파일로 제자리 교체하면 체크아웃
+내부 `target/`과 마찬가지로 오래된 산출물이 남을 수 있습니다. 새 디렉터리에 추출하거나 파일 시각을
+갱신합니다. 삭제한 체크아웃의 target은 정리하기 전까지 남으므로 아래 점검 도구로 찾습니다. 실행기는
+이전 공용 `cargo-target/<OS>-<arch>` 경로를 더 이상 사용하지 않으며 자동 이동하거나 삭제하지 않습니다. 기존 `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`과 Cargo `--target-dir`이
 우선하며 이들 사이 우선순위는 Cargo를 따릅니다. dev/test 디버그 정보는 기본 `line-tables-only`로 파일·줄 번호 추적은 남기고 상세 변수
 정보를 줄입니다. `--full-debug`는 workspace/환경의 원래 디버그 설정을 그대로 사용합니다. release
 프로필은 변경하지 않습니다. `--ephemeral`은 일회성 검사에서 incremental을 기본으로 끄며, 기존
