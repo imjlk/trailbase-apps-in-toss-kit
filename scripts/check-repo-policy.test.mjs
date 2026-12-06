@@ -20,6 +20,8 @@ import {
   checkSampoPin,
   checkUpstreamSdkDependencies,
   loadConsumerNames,
+  packageOwnersFor,
+  REPO_ROOT,
   runRepoPolicy,
 } from "./check-repo-policy.mjs";
 
@@ -93,6 +95,23 @@ test("Bun is pinned once across mise, packageManager, workflows and Dockerfiles"
     checkBunPin({ ...input, workflows: { ...input.workflows, "w3.yml": "bun-version: 1.4.2\n" }, dockerfiles: { Dockerfile: "FROM oven/bun:1.5.0\n" } }),
     ["w3.yml: Bun 1.4.2 != .mise.toml 1.4.5", "Dockerfile: Bun 1.5.0 != .mise.toml 1.4.5"],
   );
+  const reference = "env:\n  BUN_VERSION: \"1.4.5\"\njobs:\n  t:\n    steps:\n      - uses: oven-sh/setup-bun@v2\n        with:\n          bun-version: ${{ env.BUN_VERSION }}\n";
+  assert.deepEqual(checkBunPin({ ...input, workflows: { "w4.yml": reference } }), []);
+  assert.deepEqual(
+    checkBunPin({
+      ...input,
+      workflows: {
+        "w5.yml": "with:\n  bun-version: latest\n",
+        "w6.yml": "env:\n  BUN_VERSION: 'canary' # moving\n",
+        "w7.yml": "with:\n  bun-version: ${{ env.BUN_VERSION }}\n",
+      },
+    }),
+    [
+      "w7.yml: bun-version uses env.BUN_VERSION, which this workflow does not set",
+      "w5.yml: Bun latest != .mise.toml 1.4.5",
+      "w6.yml: Bun canary != .mise.toml 1.4.5",
+    ],
+  );
 });
 
 test("the Sampo action stays on the pinned SHA and tag", () => {
@@ -110,11 +129,13 @@ test("doc references to paths, Rust items and package subpaths must resolve", ()
     "templates/runner/scripts/prepare.mjs",
     "crates/trailbase-guest-common/src/lib.rs",
     "crates/trailbase-guest-common/src/iap_orders.rs",
+    "crates/trailbase-guest-common/src/keyring.rs",
   ];
   const ok = [
-    "[other](other.md) [anchor](#x) [web](https://example.com)",
+    "[other](other.md) [anchor](#x) [web](https://example.com) [Repository](../../)",
     "`docs/en/other.md` `templates/runner/` `packages/*/src`",
-    "`trailbase_guest_common::iap_orders::mark_iap_order_completed_tx`",
+    "`trailbase_guest_common::iap_orders::mark_iap_order_completed_tx` `trailbase_guest_common::iap_orders::IapStatus::Paid`",
+    "`trailbase_guest_common::KeyRing::new` `trailbase_guest_common::keyring::KeyRing`",
     "`@trailbase-apps-in-toss-kit/ait-web` `@trailbase-apps-in-toss-kit/ait-web/ads`",
     "`@trailbase-apps-in-toss-kit/trailbase-runtime/affiliate/{cache,service}` `trailbase-runtime/affiliate/*`",
     "`@trailbase-apps-in-toss-kit/ait-rn/share-reward` was retired.",
@@ -124,6 +145,9 @@ test("doc references to paths, Rust items and package subpaths must resolve", ()
     "`scripts/removed.mjs`",
     "`trailbase_guest_common::iap_orders::removed_fn`",
     "`trailbase_guest_common::no_such_module`",
+    "`trailbase_guest_common::iap_orders::missing_module::mark_iap_order_completed_tx`",
+    "`trailbase_guest_common::iap_orders::IapStatus::Refunded`",
+    "[outside](../../../elsewhere.md)",
     "`@trailbase-apps-in-toss-kit/ait-web/nope`",
     "`@trailbase-apps-in-toss-kit/unknown`",
   ].join("\n");
@@ -134,7 +158,13 @@ test("doc references to paths, Rust items and package subpaths must resolve", ()
   const failures = checkDocReferences({
     files,
     read,
-    rustSources: { trailbase_guest_common: "pub mod iap_orders;\npub fn mark_iap_order_completed_tx() {}\n" },
+    rustSources: {
+      trailbase_guest_common: {
+        "lib.rs": "pub mod iap_orders;\npub mod keyring;\npub use keyring::KeyRing;\n",
+        "iap_orders.rs": "pub fn mark_iap_order_completed_tx() {}\npub enum IapStatus {\n    Paid,\n}\n",
+        "keyring.rs": "pub struct KeyRing;\nimpl KeyRing {\n    pub fn new() -> Self { KeyRing }\n}\n",
+      },
+    },
     packageExports: {
       "@trailbase-apps-in-toss-kit/ait-web": [".", "./ads"],
       "@trailbase-apps-in-toss-kit/trailbase-runtime": ["./affiliate/cache", "./affiliate/service"],
@@ -142,12 +172,15 @@ test("doc references to paths, Rust items and package subpaths must resolve", ()
     },
   });
   assert.deepEqual(failures, [
-    "docs/en/guide.md:7: link target missing.md does not exist",
-    "docs/en/guide.md:8: path scripts/removed.mjs does not exist",
-    "docs/en/guide.md:9: trailbase_guest_common::iap_orders::removed_fn: removed_fn is not declared in trailbase_guest_common",
-    "docs/en/guide.md:10: trailbase_guest_common::no_such_module: module no_such_module does not exist in crates/trailbase-guest-common/src",
-    "docs/en/guide.md:11: @trailbase-apps-in-toss-kit/ait-web/nope is not exported by @trailbase-apps-in-toss-kit/ait-web",
-    "docs/en/guide.md:12: @trailbase-apps-in-toss-kit/unknown is not a package in this repo",
+    "docs/en/guide.md:8: link target missing.md does not exist",
+    "docs/en/guide.md:14: link target ../../../elsewhere.md does not exist",
+    "docs/en/guide.md:9: path scripts/removed.mjs does not exist",
+    "docs/en/guide.md:10: trailbase_guest_common::iap_orders::removed_fn: removed_fn is not declared in trailbase_guest_common::iap_orders",
+    "docs/en/guide.md:11: trailbase_guest_common::no_such_module: no_such_module is not declared in trailbase_guest_common",
+    "docs/en/guide.md:12: trailbase_guest_common::iap_orders::missing_module::mark_iap_order_completed_tx: missing_module is not declared in trailbase_guest_common::iap_orders",
+    "docs/en/guide.md:13: trailbase_guest_common::iap_orders::IapStatus::Refunded: Refunded is not a variant or associated item of trailbase_guest_common::iap_orders::IapStatus",
+    "docs/en/guide.md:15: @trailbase-apps-in-toss-kit/ait-web/nope is not exported by @trailbase-apps-in-toss-kit/ait-web",
+    "docs/en/guide.md:16: @trailbase-apps-in-toss-kit/unknown is not a package in this repo",
   ]);
 });
 
@@ -219,6 +252,17 @@ test("a PR that changes shipped source adds a changeset naming the package", () 
   assert.deepEqual(checkChangesetCoverage({ changed: ["crates/identity/src/lib.rs"], changesets: {}, owners: OWNERS, commitMessages: optOut }), []);
 });
 
+test("shipped source, bin and entrypoint scripts belong to their package", () => {
+  const files = ["packages/trailbase-runtime/package.json", "crates/trailbase-guest-common/Cargo.toml"];
+  const owners = Object.fromEntries(packageOwnersFor(REPO_ROOT, files).map((o) => [o.key, o.prefixes]));
+  assert.deepEqual(owners["npm/@trailbase-apps-in-toss-kit/trailbase-runtime"], [
+    "packages/trailbase-runtime/src/",
+    "packages/trailbase-runtime/bin/",
+    "packages/trailbase-runtime/entrypoint/",
+  ]);
+  assert.deepEqual(owners["cargo/trailbase-guest-common"], ["crates/trailbase-guest-common/src/"]);
+});
+
 test("changesets name real packages with a SemVer bump", () => {
   const packages = new Set(OWNERS.map((owner) => owner.key));
   assert.deepEqual(checkChangesetKeys({ changesets: { "a.md": "---\ncargo/guest-common: minor\nnpm/@kit/web: patch\n---\n\nx\n" }, packages }), []);
@@ -229,6 +273,7 @@ test("changesets name real packages with a SemVer bump", () => {
     }),
     ["a.md: npm/@kit/gone is not a package in this repo", 'a.md: cargo/identity has bump "huge"', "b.md: no package entries in the front matter"],
   );
+  assert.deepEqual(checkChangesetKeys({ changesets: { "crlf.md": "---\r\ncargo/guest-common: patch\r\n---\r\n\r\nx\r\n" }, packages }), []);
 });
 
 test("migration tables list exactly the map's ait-rn subpaths", () => {
@@ -245,8 +290,12 @@ test("kit packages take the upstream SDKs as peers or dev dependencies only", ()
   assert.deepEqual(checkUpstreamSdkDependencies({ "packages/a/package.json": JSON.stringify(ok) }), []);
   const bad = { dependencies: { "@apps-in-toss/web-framework": "3", "@toss/tds-mobile": "1", lodash: "4" } };
   assert.deepEqual(checkUpstreamSdkDependencies({ "packages/b/package.json": JSON.stringify(bad) }), [
-    "packages/b/package.json: @apps-in-toss/web-framework must be a peer or dev dependency; consumer apps own the SDK version",
-    "packages/b/package.json: @toss/tds-mobile must be a peer or dev dependency; consumer apps own the SDK version",
+    "packages/b/package.json: @apps-in-toss/web-framework in dependencies must be a peer or dev dependency; consumer apps own the SDK version",
+    "packages/b/package.json: @toss/tds-mobile in dependencies must be a peer or dev dependency; consumer apps own the SDK version",
+  ]);
+  const optional = { optionalDependencies: { "@apps-in-toss/framework": "2" } };
+  assert.deepEqual(checkUpstreamSdkDependencies({ "packages/c/package.json": JSON.stringify(optional) }), [
+    "packages/c/package.json: @apps-in-toss/framework in optionalDependencies must be a peer or dev dependency; consumer apps own the SDK version",
   ]);
 });
 
