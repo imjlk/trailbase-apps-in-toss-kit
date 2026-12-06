@@ -450,6 +450,39 @@ export function checkUpstreamSdkDependencies(packageJsons) {
   return failures;
 }
 
+/**
+ * ait-web subpaths that bind the WebView SDK with no platform-neutral policy
+ * of their own. Every other ait-web feature subpath has an ait-core twin.
+ */
+export const WEB_ONLY_SUBPATHS = {
+  "./diagnostics": "read-only SDK snapshot; nothing to share with other adapters",
+};
+
+/**
+ * Platform-neutral logic lives in ait-core and ait-web only binds the SDK: each
+ * ait-web feature subpath needs an ait-core subpath of the same name, and its
+ * module imports that twin.
+ */
+export function checkWebCoreSplit({ webExports, coreExports, read }) {
+  const failures = [];
+  for (const [subpath, target] of Object.entries(webExports)) {
+    if (subpath === "." || subpath === "./package.json" || subpath in WEB_ONLY_SUBPATHS) continue;
+    const name = subpath.slice(2);
+    if (!(subpath in coreExports)) {
+      failures.push(
+        `ait-web exports ${subpath} but ait-core has no ${subpath}: put the platform-neutral policy in packages/ait-core and keep only the SDK binding in ait-web (or list a pure SDK binding in WEB_ONLY_SUBPATHS)`,
+      );
+      continue;
+    }
+    const file = typeof target === "string" ? target : (target?.default ?? target?.import);
+    const source = file ? read(`packages/ait-web/${file.replace(/^\.\//, "")}`) : null;
+    if (source !== null && !source.includes(`@trailbase-apps-in-toss-kit/ait-core/${name}`)) {
+      failures.push(`packages/ait-web/${file.replace(/^\.\//, "")} does not import @trailbase-apps-in-toss-kit/ait-core/${name}`);
+    }
+  }
+  return failures;
+}
+
 // ---------------------------------------------------------------------------
 // Runner
 
@@ -520,6 +553,11 @@ export function runRepoPolicy({ root = REPO_ROOT, base = null, env = process.env
     files.filter((f) => /^(packages|services)\/[^/]+\/package\.json$/.test(f)).map((f) => [f, read(f) ?? "{}"]),
   );
   add("no upstream SDK runtime dependencies", checkUpstreamSdkDependencies(packageJsons));
+  const exportsOf = (file) => JSON.parse(read(file) ?? "{}").exports ?? {};
+  add(
+    "ait-web binds the SDK, ait-core holds the policy",
+    checkWebCoreSplit({ webExports: exportsOf("packages/ait-web/package.json"), coreExports: exportsOf("packages/ait-core/package.json"), read }),
+  );
   const owners = packageOwnersFor(root, files);
   const changesets = Object.fromEntries(files.filter(isChangeset).map((f) => [f, read(f) ?? ""]));
   add("changesets name real packages", checkChangesetKeys({ changesets, packages: new Set(owners.map((o) => o.key)) }));

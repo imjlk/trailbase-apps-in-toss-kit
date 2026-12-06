@@ -67,7 +67,24 @@ changeset(테스트 전용 변경은 `Changeset: none` 커밋 trailer로 제외)
 Bun·Sampo 버전 고정, SDK 의존성은 peer로만 선언, 문서의 참조가 실제로 존재하는지, 그리고 시크릿과
 컨슈머 앱 이름 스캔입니다. PR 범위 규칙을 로컬에서 실행하려면 `--base origin/main`을 넘기세요.
 컨슈머 이름 목록은 CI에서는 `KIT_CONSUMER_NAME_DENYLIST` 저장소 secret, 로컬에서는 무시되는
-`.local-consumers.md`에서 읽습니다.
+`.local-consumers.md`에서 읽습니다. 로컬 파일에서는 `` `/path/to/consumer-app` ``처럼 백틱으로 감싼
+POSIX 절대 경로만 인식하고, 경로의 마지막 부분을 이름으로 씁니다. 두 출처가 모두 없으면 체크는
+실패하지 않고 건너뜀(skipped)으로 표시하므로, 로컬에서 통과했다고 스캔이 실행된 것은 아닙니다.
+
+체크는 `ait-web`의 기능 subpath마다 같은 이름의 `ait-core` subpath가 있고, 그 모듈이 이를
+import하는지도 확인합니다. 플랫폼 중립 정책은 `ait-core`에 두고, `ait-web`은 WebView SDK 연결만
+맡습니다. SDK 연결만 하는 모듈은 이유와 함께 `scripts/check-repo-policy.mjs`의
+`WEB_ONLY_SUBPATHS`에 등록합니다.
+
+## 체크가 보지 못하는 규칙
+
+- Toss API 경로와 인증서 기본 경로는 코드 상수로 둡니다. 프록시 런타임 env에는 모드, 토큰,
+  upstream URL, 인증서 경로 재지정, 그리고 배포마다 실제로 다른 시크릿만 둡니다.
+- changeset 본문은 운영자를 위해 씁니다. 마이그레이션, env var, 이미지 태그, smoke 테스트,
+  롤아웃 순서(예: 새 Rust 헬퍼에 필요한 프록시 버전)를 적습니다.
+- Apps in Toss SDK·API 동작(Login, IAP, Promotion, Smart Message,
+  `requestNotificationAgreement`, Granite, TDS, 심사 정책)은 Apps in Toss 문서를 확인합니다.
+  이 저장소는 그 기준 문서가 아닙니다.
 
 ## 에이전트 스킬
 

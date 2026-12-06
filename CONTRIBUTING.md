@@ -70,7 +70,28 @@ Sampo pins, the peer-only SDK dependency rule, doc references that must resolve,
 and scans for secrets and consumer app names. Pass `--base origin/main` to run
 the PR-range rules locally. The consumer-name denylist comes from the
 `KIT_CONSUMER_NAME_DENYLIST` repository secret in CI and from the ignored
-`.local-consumers.md` locally.
+`.local-consumers.md` locally. Locally, only backtick-quoted absolute POSIX
+paths in that file count, such as `` `/path/to/consumer-app` ``; the check uses
+each path's last segment. With neither source, the check reports the scan as
+skipped instead of failing, so a local pass does not prove the scan ran.
+
+The checks also require that each `ait-web` feature subpath has an `ait-core`
+subpath of the same name, which its module imports: platform-neutral policy
+lives in `ait-core`, and `ait-web` only binds the WebView SDK. A pure SDK
+binding goes in `WEB_ONLY_SUBPATHS` in `scripts/check-repo-policy.mjs` with
+its reason.
+
+## Conventions the checks cannot see
+
+- Keep Toss API paths and certificate default paths as code constants. Proxy
+  runtime env covers only the mode, the token, the upstream URL, certificate
+  overrides and secrets that really differ per deployment.
+- Write changeset bodies for operators: note migrations, env vars, image tags,
+  smoke tests and rollout order (for example, which proxy version a new Rust
+  helper needs).
+- For Apps in Toss SDK or API behavior (Login, IAP, Promotion, Smart Message,
+  `requestNotificationAgreement`, Granite, TDS, review policy), check the Apps
+  in Toss documentation. This repo is not the source of truth for it.
 
 ## Agent Skills
 
