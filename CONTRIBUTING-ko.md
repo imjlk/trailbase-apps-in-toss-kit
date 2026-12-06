@@ -67,7 +67,9 @@ changeset(테스트 전용 변경은 `Changeset: none` 커밋 trailer로 제외)
 Bun·Sampo 버전 고정, SDK 의존성은 peer로만 선언, 문서의 참조가 실제로 존재하는지, 그리고 시크릿과
 컨슈머 앱 이름 스캔입니다. PR 범위 규칙을 로컬에서 실행하려면 `--base origin/main`을 넘기세요.
 컨슈머 이름 목록은 CI에서는 `KIT_CONSUMER_NAME_DENYLIST` 저장소 secret, 로컬에서는 무시되는
-`.local-consumers.md`에서 읽습니다.
+`.local-consumers.md`에서 읽습니다. 로컬 파일에서는 `` `/path/to/consumer-app` ``처럼 백틱으로 감싼
+POSIX 절대 경로만 인식하고, 경로의 마지막 부분을 이름으로 씁니다. 두 출처가 모두 없으면 체크는
+실패하지 않고 건너뜀(skipped)으로 표시하므로, 로컬에서 통과했다고 스캔이 실행된 것은 아닙니다.
 
 체크는 `ait-web`의 기능 subpath마다 같은 이름의 `ait-core` subpath가 있고, 그 모듈이 이를
 import하는지도 확인합니다. 플랫폼 중립 정책은 `ait-core`에 두고, `ait-web`은 WebView SDK 연결만

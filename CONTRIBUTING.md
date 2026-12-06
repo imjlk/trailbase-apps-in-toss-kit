@@ -70,7 +70,10 @@ Sampo pins, the peer-only SDK dependency rule, doc references that must resolve,
 and scans for secrets and consumer app names. Pass `--base origin/main` to run
 the PR-range rules locally. The consumer-name denylist comes from the
 `KIT_CONSUMER_NAME_DENYLIST` repository secret in CI and from the ignored
-`.local-consumers.md` locally.
+`.local-consumers.md` locally. Locally, only backtick-quoted absolute POSIX
+paths in that file count, such as `` `/path/to/consumer-app` ``; the check uses
+each path's last segment. With neither source, the check reports the scan as
+skipped instead of failing, so a local pass does not prove the scan ran.
 
 The checks also require that each `ait-web` feature subpath has an `ait-core`
 subpath of the same name, which its module imports: platform-neutral policy
