@@ -19,6 +19,7 @@ import {
   checkMigrationDocTables,
   checkSampoPin,
   checkUpstreamSdkDependencies,
+  checkWebCoreSplit,
   loadConsumerNames,
   packageOwnersFor,
   REPO_ROOT,
@@ -296,6 +297,27 @@ test("kit packages take the upstream SDKs as peers or dev dependencies only", ()
   const optional = { optionalDependencies: { "@apps-in-toss/framework": "2" } };
   assert.deepEqual(checkUpstreamSdkDependencies({ "packages/c/package.json": JSON.stringify(optional) }), [
     "packages/c/package.json: @apps-in-toss/framework in optionalDependencies must be a peer or dev dependency; consumer apps own the SDK version",
+  ]);
+});
+
+test("each ait-web feature subpath has an ait-core twin that its module imports", () => {
+  const read = reader({
+    "packages/ait-web/src/ads.ts": 'import { x } from "@trailbase-apps-in-toss-kit/ait-core/ads";\n',
+    "packages/ait-web/src/back.ts": 'export function resolveBackStep() {}\nconst sdk = () => import("@apps-in-toss/web-framework");\n',
+    "packages/ait-web/src/share.ts": "export const share = 1;\n",
+    "packages/ait-web/src/diagnostics.ts": 'const sdk = () => import("@apps-in-toss/web-framework");\n',
+  });
+  const webExports = {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./ads": "./src/ads.ts",
+    "./back": "./src/back.ts",
+    "./share": "./src/share.ts",
+    "./diagnostics": "./src/diagnostics.ts",
+  };
+  assert.deepEqual(checkWebCoreSplit({ webExports, coreExports: { "./ads": "x", "./share": "x" }, read }), [
+    "ait-web exports ./back but ait-core has no ./back: put the platform-neutral policy in packages/ait-core and keep only the SDK binding in ait-web (or list a pure SDK binding in WEB_ONLY_SUBPATHS)",
+    "packages/ait-web/src/share.ts does not import @trailbase-apps-in-toss-kit/ait-core/share",
   ]);
 });
 
