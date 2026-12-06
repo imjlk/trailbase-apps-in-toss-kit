@@ -120,14 +120,25 @@ export function checkBunPin({ mise, packageJson, workflows, dockerfiles }) {
   const miseVersion = /^\s*bun\s*=\s*"([^"]+)"/m.exec(mise)?.[1];
   sources.push([".mise.toml", miseVersion]);
   sources.push(["package.json packageManager", /^bun@(.+)$/.exec(JSON.parse(packageJson).packageManager ?? "")?.[1]]);
+  const failures = [];
   for (const [file, text] of Object.entries(workflows)) {
-    for (const m of text.matchAll(/(?:BUN_VERSION|bun-version):\s*"?([0-9][^"\s]*)"?/g)) sources.push([file, m[1]]);
+    let literalEnv = false;
+    let envReference = false;
+    for (const m of text.matchAll(/^[ \t]*(?:-[ \t]*)?(BUN_VERSION|bun-version):[ \t]*(.*)$/gm)) {
+      const value = m[2].replace(/[ \t]+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
+      if (/^\$\{\{\s*env\.BUN_VERSION\s*\}\}$/.test(value)) {
+        envReference = true;
+        continue;
+      }
+      if (m[1] === "BUN_VERSION") literalEnv = true;
+      sources.push([file, value || undefined]);
+    }
+    if (envReference && !literalEnv) failures.push(`${file}: bun-version uses env.BUN_VERSION, which this workflow does not set`);
   }
   for (const [file, text] of Object.entries(dockerfiles)) {
     for (const m of text.matchAll(/FROM\s+oven\/bun:([0-9][0-9.]*)/g)) sources.push([file, m[1]]);
   }
   const expected = miseVersion;
-  const failures = [];
   if (!expected) failures.push(".mise.toml does not pin bun");
   for (const [file, version] of sources) {
     if (version !== expected) failures.push(`${file}: Bun ${version ?? "(missing)"} != .mise.toml ${expected}`);
@@ -162,7 +173,7 @@ export function checkDocReferences({ files, read, rustSources, packageExports })
     const parts = file.split("/");
     for (let i = 1; i < parts.length; i += 1) dirs.add(parts.slice(0, i).join("/"));
   }
-  const exists = (p) => tracked.has(p) || dirs.has(p);
+  const exists = (p) => p === "." || tracked.has(p) || dirs.has(p);
   const failures = [];
   for (const file of files.filter(isReferenceDoc)) {
     const text = read(file);
@@ -214,18 +225,45 @@ function isReferenceDoc(file) {
   return true;
 }
 
+/**
+ * Resolves a documented Rust path through the crate's module files: every
+ * module segment must be declared where the previous one points, the item must
+ * be declared (or `pub use` re-exported) in the last module, and any trailing
+ * segments must be variants or associated items in the item's file.
+ */
 function missingRustItem(crate, parts, rustSources) {
-  const dir = RUST_CRATES[crate];
-  const source = rustSources[crate] ?? "";
-  const [module] = parts;
-  const declared = (name) => new RegExp(`\\b(?:fn|struct|enum|const|type|trait|static|mod|macro_rules!)\\s+${name}\\b`).test(source);
-  const moduleOk = existsSync(join(REPO_ROOT, dir, `${module}.rs`)) || existsSync(join(REPO_ROOT, dir, module, "mod.rs")) || declared(module);
-  if (!moduleOk) return `module ${module} does not exist in ${dir}`;
-  const item = parts.at(-1);
-  if (parts.length > 1 && !declared(item) && !new RegExp(`^\\s*${item}\\b`, "m").test(source)) {
-    return `${item} is not declared in ${crate}`;
-  }
-  return null;
+  const files = rustSources[crate] ?? {};
+  const resolve = (file, rest, scope, depth) => {
+    const text = files[file] ?? "";
+    const [name, ...tail] = rest;
+    const dir = /(^|\/)(lib|mod)\.rs$/.test(file) ? posix.dirname(file) : file.replace(/\.rs$/, "");
+    const at = (p) => (dir === "." ? p : `${dir}/${p}`);
+    const here = `${scope}::${name}`;
+    if (new RegExp(`^\\s*(?:pub(?:\\([^)]*\\))?\\s+)?mod\\s+${name}\\s*;`, "m").test(text)) {
+      const next = [at(`${name}.rs`), at(`${name}/mod.rs`)].find((f) => f in files);
+      if (!next) return `module ${here} has no source file`;
+      return tail.length === 0 ? null : resolve(next, tail, here, depth);
+    }
+    if (new RegExp(`^\\s*(?:pub(?:\\([^)]*\\))?\\s+)?mod\\s+${name}\\s*\\{`, "m").test(text)) return null;
+    const declared = new RegExp(`\\b(?:fn|struct|enum|const|type|trait|static|macro_rules!)\\s+${name}\\b`).test(text);
+    if (declared) {
+      const member = tail.find((m) => !new RegExp(`(?:\\b(?:fn|const|type)\\s+|^\\s*)${m}\\b`, "m").test(text));
+      return member ? `${member} is not a variant or associated item of ${here}` : null;
+    }
+    if (depth < 8) {
+      for (const m of text.matchAll(/^\s*pub(?:\([^)]*\))?\s+use\s+([^;]+);/gm)) {
+        const use = m[1].replace(/\s+/g, "");
+        const direct = new RegExp(`^(?:(crate|self)::)?((?:[A-Za-z_][A-Za-z0-9_]*::)*)${name}$`).exec(use);
+        const grouped = new RegExp(`^(?:(crate|self)::)?((?:[A-Za-z_][A-Za-z0-9_]*::)*)\\{[^}]*\\b${name}\\b[^}]*\\}$`).exec(use);
+        const hit = direct ?? grouped;
+        if (!hit) continue;
+        const path = [...hit[2].split("::").filter(Boolean), name, ...tail];
+        return hit[1] === "crate" ? resolve("lib.rs", path, crate, depth + 1) : resolve(file, path, scope, depth + 1);
+      }
+    }
+    return `${name} is not declared in ${scope}`;
+  };
+  return resolve("lib.rs", parts, crate, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -371,7 +409,7 @@ export function checkChangesetKeys({ changesets, packages }) {
 }
 
 function parseChangeset(text) {
-  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+  const front = /^---\n([\s\S]*?)\n---/.exec(text.replace(/\r\n?/g, "\n"))?.[1] ?? "";
   return front
     .split("\n")
     .map((line) => /^\s*"?([^":]+?)"?\s*:\s*(\S+)\s*$/.exec(line))
@@ -402,9 +440,11 @@ const UPSTREAM_SDK_PACKAGES = [/^@apps-in-toss\/(web-)?framework$/, /^@granite-j
 export function checkUpstreamSdkDependencies(packageJsons) {
   const failures = [];
   for (const [file, text] of Object.entries(packageJsons)) {
-    const dependencies = Object.keys(JSON.parse(text).dependencies ?? {});
-    for (const name of dependencies.filter((dep) => UPSTREAM_SDK_PACKAGES.some((pattern) => pattern.test(dep)))) {
-      failures.push(`${file}: ${name} must be a peer or dev dependency; consumer apps own the SDK version`);
+    const pkg = JSON.parse(text);
+    for (const field of ["dependencies", "optionalDependencies"]) {
+      for (const name of Object.keys(pkg[field] ?? {}).filter((dep) => UPSTREAM_SDK_PACKAGES.some((pattern) => pattern.test(dep)))) {
+        failures.push(`${file}: ${name} in ${field} must be a peer or dev dependency; consumer apps own the SDK version`);
+      }
     }
   }
   return failures;
@@ -435,13 +475,13 @@ function readerFor(root) {
   };
 }
 
+/** Each crate's source files, keyed by path relative to its `src/`. */
 function rustSourcesFor(root, files) {
   const sources = {};
   for (const [crate, dir] of Object.entries(RUST_CRATES)) {
-    sources[crate] = files
-      .filter((f) => f.startsWith(`${dir}/`) && f.endsWith(".rs"))
-      .map((f) => readFileSync(join(root, f), "utf8"))
-      .join("\n");
+    sources[crate] = Object.fromEntries(
+      files.filter((f) => f.startsWith(`${dir}/`) && f.endsWith(".rs")).map((f) => [f.slice(dir.length + 1), readFileSync(join(root, f), "utf8")]),
+    );
   }
   return sources;
 }
@@ -555,7 +595,7 @@ function isChangeset(file) {
 }
 
 /** Versioned packages and the paths whose changes ship in them. */
-function packageOwnersFor(root, files) {
+export function packageOwnersFor(root, files) {
   const owners = [];
   for (const file of files.filter((f) => /^crates\/[^/]+\/Cargo\.toml$/.test(f))) {
     const name = /^\[package\][\s\S]*?^name\s*=\s*"([^"]+)"/m.exec(readFileSync(join(root, file), "utf8"))?.[1];
@@ -564,7 +604,7 @@ function packageOwnersFor(root, files) {
   for (const file of files.filter((f) => /^(packages|services)\/[^/]+\/package\.json$/.test(f))) {
     const dir = posix.dirname(file);
     const name = JSON.parse(readFileSync(join(root, file), "utf8")).name;
-    owners.push({ key: `npm/${name}`, prefixes: [`${dir}/src/`, `${dir}/bin/`] });
+    owners.push({ key: `npm/${name}`, prefixes: [`${dir}/src/`, `${dir}/bin/`, `${dir}/entrypoint/`] });
   }
   return owners;
 }
