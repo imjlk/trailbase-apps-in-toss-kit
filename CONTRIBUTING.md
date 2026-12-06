@@ -60,6 +60,18 @@ For Markdown documentation outside `docs/`, keep the English filename as the
 default and add Korean translations with a `-ko.md` suffix, for example
 `README-ko.md` or `CONTRIBUTING-ko.md`.
 
+## Repo policy checks
+
+`bun run policy:check` runs the repository rules that CI enforces: matching
+`docs/en` and `docs/ko` filenames, a PR changing both languages of a doc, a
+changeset for shipped source changes (a `Changeset: none` commit trailer opts
+out for test-only edits), the `ait-rn` maintenance-mode freeze, the Bun and
+Sampo pins, the peer-only SDK dependency rule, doc references that must resolve,
+and scans for secrets and consumer app names. Pass `--base origin/main` to run
+the PR-range rules locally. The consumer-name denylist comes from the
+`KIT_CONSUMER_NAME_DENYLIST` repository secret in CI and from the ignored
+`.local-consumers.md` locally.
+
 ## Agent Skills
 
 Repo-tracked agent skills live under `skills/`. Treat this directory as the

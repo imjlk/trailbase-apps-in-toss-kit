@@ -59,6 +59,16 @@ Docker나 실제 Toss 인증정보가 필요하지 않습니다. 네이티브 �
 `docs/` 밖의 Markdown 문서는 영문 파일명을 기본으로 유지하고, 한글 문서는
 `README-ko.md`, `CONTRIBUTING-ko.md`처럼 `-ko.md` 접미사를 붙입니다.
 
+## 저장소 정책 체크
+
+`bun run policy:check`는 CI가 강제하는 저장소 규칙을 실행합니다. 검사하는 규칙은 다음과 같습니다.
+`docs/en`과 `docs/ko` 파일명 일치, 한 PR에서 문서의 두 언어를 함께 변경, 배포 소스 변경에 대한
+changeset(테스트 전용 변경은 `Changeset: none` 커밋 trailer로 제외), `ait-rn` 유지보수 모드 동결,
+Bun·Sampo 버전 고정, SDK 의존성은 peer로만 선언, 문서의 참조가 실제로 존재하는지, 그리고 시크릿과
+컨슈머 앱 이름 스캔입니다. PR 범위 규칙을 로컬에서 실행하려면 `--base origin/main`을 넘기세요.
+컨슈머 이름 목록은 CI에서는 `KIT_CONSUMER_NAME_DENYLIST` 저장소 secret, 로컬에서는 무시되는
+`.local-consumers.md`에서 읽습니다.
+
 ## 에이전트 스킬
 
 저장소에서 관리하는 에이전트 스킬은 `skills/` 아래에 있습니다. 이 디렉터리를 기준
