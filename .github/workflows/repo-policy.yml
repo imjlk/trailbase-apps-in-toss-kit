@@ -2,6 +2,7 @@ name: repo policy
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches:
       - main
@@ -33,6 +34,8 @@ jobs:
       - name: Check the tree and the PR range
         env:
           KIT_CONSUMER_NAME_DENYLIST: ${{ secrets.KIT_CONSUMER_NAME_DENYLIST }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
           BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: |
           if [ -n "$BASE_REF" ]; then

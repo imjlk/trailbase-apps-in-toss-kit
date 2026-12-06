@@ -9,12 +9,16 @@ import {
   checkAgentsSymlink,
   checkAitRnFrozen,
   checkBunPin,
+  checkChangesetCoverage,
+  checkChangesetKeys,
   checkConsumerNames,
   checkDocReferences,
   checkDocsChangedTogether,
   checkDocsParity,
   checkForbiddenFiles,
+  checkMigrationDocTables,
   checkSampoPin,
+  checkUpstreamSdkDependencies,
   loadConsumerNames,
   runRepoPolicy,
 } from "./check-repo-policy.mjs";
@@ -38,6 +42,7 @@ test("a PR changes both languages of a doc", () => {
     "README-ko.md changed without README.md",
   ]);
   assert.deepEqual(checkDocsChangedTogether(["README.md"], files), ["README.md changed without README-ko.md"]);
+  assert.deepEqual(checkDocsChangedTogether(["packages/x/CHANGELOG.md"], ["packages/x/CHANGELOG.md", "packages/x/CHANGELOG-ko.md"]), []);
 });
 
 test("CLAUDE.md stays a symlink to AGENTS.md", () => {
@@ -156,11 +161,13 @@ test("consumer names fail in paths, contents and commit messages without echoing
       "docs/en/ok.md": "samples-consumer and xother.app stay allowed\n",
     }),
     commitMessages: [{ sha: "0123456789abcdef", message: "fix: port other-app retry" }],
+    texts: { "PR body": "Seen in SAMPLE_CONSUMER." },
   });
   assert.deepEqual(failures, [
     "docs/en/a.md:2: contains consumer name #1",
     "fixtures/sample_consumer.json: path contains consumer name #1",
     "commit 0123456789ab: message contains consumer name #2",
+    "PR body contains consumer name #1",
   ]);
   assert.ok(failures.every((failure) => !/sample|other/i.test(failure.replace(/fixtures\/sample_consumer\.json/, ""))));
 });
@@ -188,6 +195,58 @@ test("ait-rn takes no new subpaths and no RN-only exports", () => {
     "packages/ait-rn/package.json: new subpath ./extra; ait-rn takes no new subpaths, add it to ait-web",
     "data/webview-migration-map.json: new ait-rn export ads:rnOnly is not in ait-web; ait-rn takes bug, security and migration fixes only",
     "data/webview-migration-map.json: new ait-rn export extra:x is not in ait-web; ait-rn takes bug, security and migration fixes only",
+  ]);
+});
+
+const OWNERS = [
+  { key: "cargo/guest-common", prefixes: ["crates/guest-common/src/"] },
+  { key: "cargo/identity", prefixes: ["crates/identity/src/"] },
+  { key: "npm/@kit/web", prefixes: ["packages/web/src/", "packages/web/bin/"] },
+];
+
+test("a PR that changes shipped source adds a changeset naming the package", () => {
+  const changesets = { ".sampo/changesets/a.md": "---\nnpm/@kit/web: minor\n---\n\nAdds a thing.\n" };
+  assert.deepEqual(checkChangesetCoverage({ changed: ["packages/web/src/a.ts", "packages/web/test/a.test.ts"], changesets, owners: OWNERS }), []);
+  assert.deepEqual(checkChangesetCoverage({ changed: ["packages/web/test/a.test.ts", "docs/en/a.md"], changesets: {}, owners: OWNERS }), []);
+  assert.deepEqual(checkChangesetCoverage({ changed: ["crates/identity/src/lib.rs", "packages/web/bin/x.mjs"], changesets: {}, owners: OWNERS }), [
+    "crates/identity/src/lib.rs changed but no added changeset names cargo/identity; run `sampo add`, or add a `Changeset: none` commit trailer",
+    "packages/web/bin/x.mjs changed but no added changeset names npm/@kit/web; run `sampo add`, or add a `Changeset: none` commit trailer",
+  ]);
+  const fixedGroups = [["cargo/guest-common", "cargo/identity"]];
+  const cargo = { ".sampo/changesets/b.md": "---\ncargo/guest-common: patch\n---\n\nFix.\n" };
+  assert.deepEqual(checkChangesetCoverage({ changed: ["crates/identity/src/lib.rs"], changesets: cargo, owners: OWNERS, fixedGroups }), []);
+  const optOut = [{ sha: "abc", message: "test: rename a fixture\n\nChangeset: none\n" }];
+  assert.deepEqual(checkChangesetCoverage({ changed: ["crates/identity/src/lib.rs"], changesets: {}, owners: OWNERS, commitMessages: optOut }), []);
+});
+
+test("changesets name real packages with a SemVer bump", () => {
+  const packages = new Set(OWNERS.map((owner) => owner.key));
+  assert.deepEqual(checkChangesetKeys({ changesets: { "a.md": "---\ncargo/guest-common: minor\nnpm/@kit/web: patch\n---\n\nx\n" }, packages }), []);
+  assert.deepEqual(
+    checkChangesetKeys({
+      changesets: { "a.md": "---\nnpm/@kit/gone: patch\ncargo/identity: huge\n---\n", "b.md": "no front matter\n" },
+      packages,
+    }),
+    ["a.md: npm/@kit/gone is not a package in this repo", 'a.md: cargo/identity has bump "huge"', "b.md: no package entries in the front matter"],
+  );
+});
+
+test("migration tables list exactly the map's ait-rn subpaths", () => {
+  const table = "| ait-rn subpath | WebView path | Gap |\n| --- | --- | --- |\n| `ait-rn/ads` | `ait-web/ads` | None |\n| `ait-rn/old` | - | - |\n";
+  assert.deepEqual(checkMigrationDocTables({ mapSubpaths: ["ads"], docs: { "en.md": table.replace(/\| `ait-rn\/old`.*\n/, "") } }), []);
+  assert.deepEqual(checkMigrationDocTables({ mapSubpaths: ["ads", "iap"], docs: { "ko.md": table } }), [
+    "ko.md: migration table lacks ait-rn/iap",
+    "ko.md: migration table lists unknown ait-rn/old",
+  ]);
+});
+
+test("kit packages take the upstream SDKs as peers or dev dependencies only", () => {
+  const ok = { peerDependencies: { "@apps-in-toss/framework": ">=2" }, devDependencies: { "@granite-js/react-native": "1" }, dependencies: { "@apps-in-toss/ait-format": "1" } };
+  assert.deepEqual(checkUpstreamSdkDependencies({ "packages/a/package.json": JSON.stringify(ok) }), []);
+  const bad = { dependencies: { "@apps-in-toss/web-framework": "3", "@toss/tds-mobile": "1", lodash: "4" } };
+  assert.deepEqual(checkUpstreamSdkDependencies({ "packages/b/package.json": JSON.stringify(bad) }), [
+    "packages/b/package.json: @apps-in-toss/web-framework must be a peer or dev dependency; consumer apps own the SDK version",
+    "packages/b/package.json: @toss/tds-mobile must be a peer or dev dependency; consumer apps own the SDK version",
   ]);
 });
 

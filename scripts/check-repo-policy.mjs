@@ -231,8 +231,8 @@ function missingRustItem(crate, parts, rustSources) {
 // ---------------------------------------------------------------------------
 // Consumer names
 
-/** Consumer app names stay out of tracked files and PR commit messages. */
-export function checkConsumerNames({ names, files, read, commitMessages = [] }) {
+/** Consumer app names stay out of tracked files, PR commit messages, and the PR title/body. */
+export function checkConsumerNames({ names, files, read, commitMessages = [], texts = {} }) {
   const patterns = names.map((name, index) => ({ index, regex: nameRegex(name) }));
   const failures = [];
   for (const file of files) {
@@ -247,6 +247,11 @@ export function checkConsumerNames({ names, files, read, commitMessages = [] }) 
   for (const { sha, message } of commitMessages) {
     for (const { index, regex } of patterns) {
       if (regex.test(message)) failures.push(`commit ${sha.slice(0, 12)}: message contains consumer name #${index + 1}`);
+    }
+  }
+  for (const [label, text] of Object.entries(texts)) {
+    for (const { index, regex } of patterns) {
+      if (regex.test(text)) failures.push(`${label} contains consumer name #${index + 1}`);
     }
   }
   return failures;
@@ -288,7 +293,7 @@ export function checkDocsChangedTogether(changed, files) {
     let twin = null;
     if (file.startsWith("docs/en/")) twin = `docs/ko/${file.slice(8)}`;
     else if (file.startsWith("docs/ko/")) twin = `docs/en/${file.slice(8)}`;
-    else if (file.startsWith("data/upstream/")) continue;
+    else if (file.startsWith("data/upstream/") || /(^|\/)CHANGELOG(-ko)?\.md$/.test(file)) continue;
     else if (file.endsWith("-ko.md")) twin = file.replace(/-ko\.md$/, ".md");
     else if (file.endsWith(".md") && (tracked.has(file.replace(/\.md$/, "-ko.md")) || set.has(file.replace(/\.md$/, "-ko.md")))) {
       twin = file.replace(/\.md$/, "-ko.md");
@@ -329,6 +334,80 @@ export function checkAitRnFrozen({ baseMap, headMap, baseExports, headExports })
 
 function exportNames(entry) {
   return [...(entry.same ?? []), ...Object.keys(entry.replaced ?? {}), ...(entry.pending ?? []), ...(entry.sdk3 ?? [])];
+}
+
+/**
+ * A PR that changes shipped source of a versioned package adds a changeset
+ * naming it. A commit trailer `Changeset: none` opts out, for test-only or
+ * internal edits that do not change released behavior.
+ */
+export function checkChangesetCoverage({ changed, changesets, owners, fixedGroups = [], commitMessages = [] }) {
+  if (commitMessages.some(({ message }) => /^Changeset:\s*none\s*$/im.test(message))) return [];
+  const named = new Set();
+  for (const text of Object.values(changesets)) for (const { key } of parseChangeset(text)) named.add(key);
+  for (const group of fixedGroups) if (group.some((key) => named.has(key))) for (const key of group) named.add(key);
+  const missing = new Map();
+  for (const file of changed) {
+    const owner = owners.find(({ prefixes }) => prefixes.some((prefix) => file.startsWith(prefix)));
+    if (owner && !named.has(owner.key)) missing.set(owner.key, file);
+  }
+  return [...missing].map(
+    ([key, file]) => `${file} changed but no added changeset names ${key}; run \`sampo add\`, or add a \`Changeset: none\` commit trailer`,
+  );
+}
+
+/** Every changeset names packages that exist, with a SemVer bump. */
+export function checkChangesetKeys({ changesets, packages }) {
+  const failures = [];
+  for (const [file, text] of Object.entries(changesets)) {
+    const entries = parseChangeset(text);
+    if (entries.length === 0) failures.push(`${file}: no package entries in the front matter`);
+    for (const { key, bump } of entries) {
+      if (!packages.has(key)) failures.push(`${file}: ${key} is not a package in this repo`);
+      if (!["patch", "minor", "major"].includes(bump)) failures.push(`${file}: ${key} has bump "${bump}"`);
+    }
+  }
+  return failures;
+}
+
+function parseChangeset(text) {
+  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+  return front
+    .split("\n")
+    .map((line) => /^\s*"?([^":]+?)"?\s*:\s*(\S+)\s*$/.exec(line))
+    .filter(Boolean)
+    .map(([, key, bump]) => ({ key, bump }));
+}
+
+/** The en/ko migration tables list exactly the subpaths in the migration map. */
+export function checkMigrationDocTables({ mapSubpaths, docs }) {
+  const failures = [];
+  const expected = [...mapSubpaths].sort();
+  for (const [file, text] of Object.entries(docs)) {
+    const rows = [...text.matchAll(/^\| `ait-rn\/([a-z0-9-]+)` \|/gm)].map((m) => m[1]).sort();
+    const missing = expected.filter((name) => !rows.includes(name));
+    const extra = rows.filter((name) => !expected.includes(name));
+    if (missing.length > 0) failures.push(`${file}: migration table lacks ait-rn/${missing.join(", ait-rn/")}`);
+    if (extra.length > 0) failures.push(`${file}: migration table lists unknown ait-rn/${extra.join(", ait-rn/")}`);
+  }
+  return failures;
+}
+
+const UPSTREAM_SDK_PACKAGES = [/^@apps-in-toss\/(web-)?framework$/, /^@granite-js\//, /^@toss\/tds/];
+
+/**
+ * Consumer apps own the Apps in Toss SDK, Granite and TDS versions; kit
+ * packages may declare them as peers or dev dependencies only.
+ */
+export function checkUpstreamSdkDependencies(packageJsons) {
+  const failures = [];
+  for (const [file, text] of Object.entries(packageJsons)) {
+    const dependencies = Object.keys(JSON.parse(text).dependencies ?? {});
+    for (const name of dependencies.filter((dep) => UPSTREAM_SDK_PACKAGES.some((pattern) => pattern.test(dep)))) {
+      failures.push(`${file}: ${name} must be a peer or dev dependency; consumer apps own the SDK version`);
+    }
+  }
+  return failures;
 }
 
 // ---------------------------------------------------------------------------
@@ -397,6 +476,22 @@ export function runRepoPolicy({ root = REPO_ROOT, base = null, env = process.env
     checkDocReferences({ files, read, rustSources: rustSourcesFor(root, files), packageExports: packageExportsFor(root, files) }),
   );
 
+  const packageJsons = Object.fromEntries(
+    files.filter((f) => /^(packages|services)\/[^/]+\/package\.json$/.test(f)).map((f) => [f, read(f) ?? "{}"]),
+  );
+  add("no upstream SDK runtime dependencies", checkUpstreamSdkDependencies(packageJsons));
+  const owners = packageOwnersFor(root, files);
+  const changesets = Object.fromEntries(files.filter(isChangeset).map((f) => [f, read(f) ?? ""]));
+  add("changesets name real packages", checkChangesetKeys({ changesets, packages: new Set(owners.map((o) => o.key)) }));
+  const map = JSON.parse(read("data/webview-migration-map.json") ?? "{}");
+  add(
+    "migration tables match the map",
+    checkMigrationDocTables({
+      mapSubpaths: Object.keys(map.subpaths ?? {}),
+      docs: Object.fromEntries(["docs/en/webview-migration.md", "docs/ko/webview-migration.md"].map((f) => [f, read(f) ?? ""])),
+    }),
+  );
+
   const { names, source } = loadConsumerNames({ env, root });
   let commitMessages = [];
   if (base) {
@@ -412,7 +507,10 @@ export function runRepoPolicy({ root = REPO_ROOT, base = null, env = process.env
   if (names.length === 0) {
     add("no consumer app names", [], "skipped: set KIT_CONSUMER_NAME_DENYLIST or keep .local-consumers.md");
   } else {
-    add("no consumer app names", checkConsumerNames({ names, files, read, commitMessages }), `${names.length} names from ${source}`);
+    const texts = Object.fromEntries(
+      [["PR title", env.PR_TITLE], ["PR body", env.PR_BODY]].filter(([, text]) => typeof text === "string" && text.length > 0),
+    );
+    add("no consumer app names", checkConsumerNames({ names, files, read, commitMessages, texts }), `${names.length} names from ${source}`);
   }
 
   if (base) {
@@ -437,8 +535,43 @@ export function runRepoPolicy({ root = REPO_ROOT, base = null, env = process.env
         headExports: Object.keys(JSON.parse(read("packages/ait-rn/package.json") ?? "{}").exports ?? {}),
       }),
     );
+    const added = git(["diff", "--name-only", "--diff-filter=AM", `${mergeBase}...HEAD`], root).split("\n").filter(isChangeset);
+    add(
+      "source changes carry a changeset",
+      checkChangesetCoverage({
+        changed,
+        changesets: Object.fromEntries(added.map((f) => [f, read(f) ?? ""])),
+        owners,
+        fixedGroups: fixedGroupsFor(read(".sampo/config.toml") ?? ""),
+        commitMessages,
+      }),
+    );
   }
   return results;
+}
+
+function isChangeset(file) {
+  return /^\.sampo\/changesets\/[^/]+\.md$/.test(file);
+}
+
+/** Versioned packages and the paths whose changes ship in them. */
+function packageOwnersFor(root, files) {
+  const owners = [];
+  for (const file of files.filter((f) => /^crates\/[^/]+\/Cargo\.toml$/.test(f))) {
+    const name = /^\[package\][\s\S]*?^name\s*=\s*"([^"]+)"/m.exec(readFileSync(join(root, file), "utf8"))?.[1];
+    if (name) owners.push({ key: `cargo/${name}`, prefixes: [`${posix.dirname(file)}/src/`] });
+  }
+  for (const file of files.filter((f) => /^(packages|services)\/[^/]+\/package\.json$/.test(f))) {
+    const dir = posix.dirname(file);
+    const name = JSON.parse(readFileSync(join(root, file), "utf8")).name;
+    owners.push({ key: `npm/${name}`, prefixes: [`${dir}/src/`, `${dir}/bin/`] });
+  }
+  return owners;
+}
+
+function fixedGroupsFor(config) {
+  const block = /^fixed\s*=\s*\[([\s\S]*?)^\]/m.exec(config)?.[1] ?? "";
+  return [...block.matchAll(/\[([^\]]*)\]/g)].map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((k) => k[1]));
 }
 
 function lstatExists(path) {
