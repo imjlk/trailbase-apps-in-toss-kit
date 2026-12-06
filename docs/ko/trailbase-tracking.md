@@ -16,10 +16,10 @@ toolchain 변경은 업스트림 호환성 입력값으로 추적합니다.
 아래 값은 이 kit의 정책 값입니다.
 
 - Kit minimum supported TrailBase server: `TBD`
-- Last verified TrailBase server: `0.36.2`
-- Last verified TrailBase release date: `2026-11-20`
-- Upstream latest TrailBase server: `0.36.2`
-- Upstream latest TrailBase release date: `2026-11-20`
+- Last verified TrailBase server: `0.37.3`
+- Last verified TrailBase release date: `2026-12-03`
+- Upstream latest TrailBase server: `0.37.3`
+- Upstream latest TrailBase release date: `2026-12-03`
 - Upstream Rust MSRV/MVRV from release notes: `1.93`
 - Upstream Rust toolchain from release notes: `1.95`
 
@@ -29,7 +29,7 @@ test가 통과한 뒤에만 사람이 올립니다.
 수동 서버 호환성 값은 `data/trailbase-compat-policy.json`에도 기록합니다. 이 파일은
 업스트림 최신 릴리스에서 자동 생성하지 않습니다. 업스트림 최신 버전과 이 kit가 지원한다고
 선언한 버전은 서로 다른 신호이기 때문입니다.
-TrailBase `0.36.2`는 일회용 kit WASM/auth/Record API/SSE fixture와 analytics 다중 DB
+TrailBase `0.37.3`은 일회용 kit WASM/auth/Record API/SSE fixture와 analytics 다중 DB
 smoke를 통과한 마지막 검증 버전입니다. Docker와 `bun run trailbase:wasm:smoke`,
 `bun scripts/smoke-trailbase-analytics-multidb.mjs`로 재현할 수 있습니다.
 Smoke는 명시적인 proxy stub mode를 쓰며 컨슈머 checkout이나 배포를 변경하지 않습니다.
@@ -49,7 +49,7 @@ rustup, editor, CI가 표준 Rust 프로젝트 방식으로 동작하도록 유�
 ## Renovate가 추적하는 업스트림 버전
 
 <!-- renovate: datasource=github-releases depName=trailbaseio/trailbase extractVersion=^v(?<version>.*)$ versioning=semver -->
-- `trailbase-server-github-release`: `0.36.2`
+- `trailbase-server-github-release`: `0.37.3`
 
 <!-- renovate: datasource=crate depName=trailbase-wasm versioning=cargo -->
 - `trailbase-wasm`: `0.6.1`
@@ -119,10 +119,10 @@ node vendor/trailbase-apps-in-toss-kit/scripts/check-trailbase-version-policy.mj
   --compose docker-compose.yml
 
 node vendor/trailbase-apps-in-toss-kit/scripts/check-trailbase-version-policy.mjs \
-  --image trailbase/trailbase:0.36.2
+  --image trailbase/trailbase:0.37.3
 
 CI_STRICT=1 node vendor/trailbase-apps-in-toss-kit/scripts/check-trailbase-version-policy.mjs \
-  --version 0.36.2
+  --version 0.37.3
 ```
 
 일반 모드에서는 경고를 출력하되 성공으로 종료합니다. Strict 모드에서는 선언된 kit minimum보다
@@ -158,7 +158,7 @@ principal은 정리 대상이 아닙니다. 아직 `0.33.14`를 쓰는 컨슈머
 
 TrailBase `0.34.0`부터 비동기 WASM SQL host의 `ATTACH DATABASE` 상대 경로 기준은
 프로세스 작업 디렉터리에서 `<depot>/data`로 바뀌며 상위 디렉터리 참조를 허용하지 않습니다.
-`Transaction::execute`는 `0.36.2`까지도 SQLite를 직접 사용하므로 상대 경로의 기준이
+`Transaction::execute`는 `0.37.3`까지도 SQLite를 직접 사용하므로 상대 경로의 기준이
 프로세스 작업 디렉터리입니다. fallback에 bind할 경로를 바꾸기 전에 SQL API를 확인하세요.
 API 차이와 upstream 소스는 [analytics fallback initializer](analytics.md)에 설명합니다.
 Kit smoke는 WASM에서 DB를 연결하지 않으므로 컨슈머는 업그레이드 전후 쓰기가 같은 기존
@@ -186,7 +186,7 @@ Wasmtime을 갱신했습니다. fresh-start·migration runbook은 컨슈머가 �
 
 TrailBase 0.32는 component interface를 변경했습니다. 이 checkout은
 `trailbase-wasm` 0.6.1로 빌드하므로 호환 서버와 함께 배포해야 하며 검증한 조합은
-0.36.2입니다. 컨슈머 Rust component를 모두 다시 빌드하고 upstream 안내에 따라
+0.37.3입니다. 컨슈머 Rust component를 모두 다시 빌드하고 upstream 안내에 따라
 first-party auth-ui component도 갱신하세요. 조합 migration을 준비하기 전에는 기존
 kit/server pair를 유지하세요. 최소 버전 정책을 TBD로 유지한다는 것이 새 component가
 0.32 이전 서버에서 실행된다는 뜻은 아닙니다.
@@ -201,7 +201,7 @@ service identity 중 하나를 임의로 선택하지 않습니다. Token 발급
 
 검토 범위에는 0.31.3의 중첩 JSON 구독 수정, 0.32의 Rust guest 재사용·auth-ui metadata,
 0.33의 refresh token 엔트로피·OAuth cookie 수정, 0.33.14까지의 admin UI·SQL 도구 변경,
-이 절에 정리한 0.33.15–0.36.2 변경이 포함됩니다. Postgres 호환성은 선언하지 않으며
+이 절에 정리한 0.33.15–0.37.3 변경이 포함됩니다. Postgres 호환성은 선언하지 않으며
 kit SQL·통합 smoke는 SQLite 기준입니다.
 Guest instance가 여러 요청에 재사용될 수 있으므로 사용자·요청 상태를 Rust 전역 cache에
 보관하지 마세요.
@@ -224,3 +224,9 @@ loopback host port에서 일회용 컨테이너를 실행합니다. 기능성 �
 `0.36.2`는 `0.36.1`에서 추가된 `server.proxy` 설정을 다루는 Admin UI 화면을 추가해, 운영자가 `config.textproto`를 직접 고치지 않고도 클라이언트 IP 헤더와 신뢰 프록시를 지정할 수 있게 합니다. Wasmtime 보안 권고에 대응해 Rust 의존성도 갱신합니다(Wasmtime `48.0.9`에서 `48.0.10`으로). Upstream 변경은 WASM host, WIT, guest crate 소스를 건드리지 않으므로 이번 단계에서 guest component를 다시 빌드할 필요는 없습니다. Wasmtime 수정은 서버의 WASM host에 들어 있으므로, Rust WASM guest를 쓰는 컨슈머는 자체 smoke를 통과한 뒤 서버 고정 버전을 `0.36.2`로 올려야 합니다.
 
 `0.36` 릴리스는 모두 Rust MSRV/MVRV(`1.93`)와 toolchain(`1.95`)을 바꾸지 않고, `bun run trailbase:rust-policy:check`도 동기화 상태를 유지합니다. Upstream WASM host 소스는 `0.35.9` 이후 바뀌지 않았고 `trailbase-wasm`은 계속 `0.6.1`입니다. 검증 기준은 2026-11-22에 `0.35.9`에서 `0.36.1`로, 같은 날 다시 `0.36.2`로 올라갔습니다. 일회용 WASM smoke(operations hold 유무 모두), analytics 다중 DB smoke, owned-currency SQL smoke가 `trailbase/trailbase:0.36.2`에서 통과했습니다. 컨슈머 실기기·production 검증은 아니며 kit minimum은 TBD로 유지합니다.
+
+`0.36.3`은 멀티테넌시 작업 전 마지막 릴리스이며, 보안 권고에 대응해 의존성을 갱신합니다.
+
+`0.37.0`은 초기 멀티테넌시를 추가합니다. Tenant template(`config.textproto`의 `tenant_templates`, migration은 `<depot>/templates/<name>`)이 스키마를 정의하고, `tenant_template`을 지정한 Record API는 로그인한 멤버를 tenant마다 분리된 DB(`<depot>/data/<template>/<tenant-id>.db`)로 보냅니다. 설정 변경은 추가형(`Config.tenant_templates`, `RecordApiConfig.tenant_template`)이며 kit template은 둘 다 쓰지 않습니다. Upstream이 밝힌 제한은 DB 간 foreign key 미지원, template migration·멤버십 관리용 Admin UI 없음, template migration hot reload 없음, Postgres 미지원, 일부 클라이언트 라이브러리의 tenant 로그인 미지원입니다. `0.37.1`은 `?redirect_to=`의 protocol-relative URI를 거부합니다. Kit 코드는 `redirect_to`를 넘기지 않으며, 자체 인증 redirect 대상을 보내는 컨슈머는 절대 URL이나 경로만 있는 URL을 쓰세요. `0.37.2`는 버전 파싱 문제를 고치려고 `regex` crate의 기본 feature를 다시 켭니다. `0.37.3`은 멀티테넌트 API의 변경 구독을 지원하고 보안 권고에 대응해 의존성을 갱신합니다.
+
+`0.36.2`에서 `0.37.3`까지 upstream 변경은 WASM host, WIT, guest crate 소스를 건드리지 않고(guest crate manifest는 의존성만 올림), Rust MSRV/MVRV(`1.93`)와 toolchain(`1.95`)도 그대로이며 `trailbase-wasm`은 계속 `0.6.1`입니다. 이번 단계에서 guest component를 다시 빌드할 필요는 없습니다. 검증 기준은 2026-12-06에 `0.36.2`에서 `0.37.3`으로 올라갔습니다. 일회용 WASM smoke(operations hold 유무 모두), analytics 다중 DB smoke, owned-currency SQL smoke가 `trailbase/trailbase:0.37.3`에서 통과했습니다. 컨슈머는 `0.36.3`, `0.37.1`, `0.37.3`의 보안 수정을 받으려면 자체 smoke를 통과한 뒤 서버 고정 버전을 올리세요. 컨슈머 실기기·production 검증은 아니며 kit minimum은 TBD로 유지합니다.
