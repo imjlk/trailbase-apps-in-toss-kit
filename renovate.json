@@ -127,6 +127,16 @@
       "automerge": false
     },
     {
+      "description": "Sampo stays on action v0.18.0 (CLI 0.20.0): 0.19+ refreshes bun.lock with a command Bun 1.4 does not write. scripts/check-repo-policy.mjs enforces the pin.",
+      "matchPackageNames": ["/^bruits\\/sampo/"],
+      "enabled": false
+    },
+    {
+      "description": "One Bun version across mise, packageManager and the proxy image; scripts/check-repo-policy.mjs also checks the CI bun-version pins",
+      "matchPackageNames": ["bun", "oven/bun"],
+      "groupName": "Bun"
+    },
+    {
       "description": "Keep the declared minimum RN SDK fixture fixed; update it only with the support policy",
       "matchDepNames": ["@apps-in-toss/framework-min-supported"],
       "enabled": false

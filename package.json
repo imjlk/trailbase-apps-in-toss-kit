@@ -18,6 +18,8 @@
     "packages:test": "bun run deps:install && bun test packages/trailbase-runtime packages/trailbase-client packages/ait-rn packages/ait-web packages/release-tools --timeout 60000",
     "runtime:test": "bun test packages/trailbase-runtime",
     "client:test": "bun test packages/trailbase-client",
+    "policy:check": "node scripts/check-repo-policy.mjs",
+    "policy:test": "node --test scripts/check-repo-policy.test.mjs",
     "renovate:validate": "npm exec --yes --package renovate -- renovate-config-validator --strict",
     "trailbase:snapshot": "node scripts/snapshot-trailbase-release.mjs",
     "trailbase:rust-policy:sync": "node scripts/sync-trailbase-rust-policy.mjs",
