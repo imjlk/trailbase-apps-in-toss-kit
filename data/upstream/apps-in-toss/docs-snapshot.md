@@ -1,6 +1,6 @@
 # Apps in Toss Upstream Document Snapshot
 
-- Fetched at: 2026-12-04T01:58:16.439Z
+- Fetched at: 2026-12-11T16:20:11.221Z
 
 Discovery only. Reviewed reference versions are maintained in docs/en/apps-in-toss-tracking.md.
 
@@ -10,8 +10,8 @@ Discovery only. Reviewed reference versions are maintained in docs/en/apps-in-to
   - Bytes: 27884
 - Apps in Toss llms.txt
   - URL: https://developers-apps-in-toss.toss.im/llms.txt
-  - SHA-256: `932b614ce4b9357eb535b9377a14c89eb59aa4087a7b0bb98a95697b15a317da`
-  - Bytes: 35941
+  - SHA-256: `9b0d626dadb3c24b7e2eec3af197f268765c90a84c72fa21d369ebe44bf5fb89`
+  - Bytes: 38164
 - React Native tutorial
   - URL: https://developers-apps-in-toss.toss.im/ai-vibe-coding/tutorials/react-native.md
   - SHA-256: `e57e476ac51affb5d02f157f31c505e86b8df0bb2884f61db741823b5ffbe510`

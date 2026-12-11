@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-04T01:58:08.341Z",
+  "fetchedAt": "2026-12-11T16:20:03.469Z",
   "packages": [
     {
       "packageName": "@ait-kit/sdk",
@@ -10,7 +10,7 @@
     },
     {
       "packageName": "@apps-in-toss/web-framework",
-      "version": "3.12.1",
+      "version": "3.13.0",
       "unavailable": false,
       "status": null,
       "registryUrl": "https://registry.npmjs.org/@apps-in-toss%2Fweb-framework/latest"

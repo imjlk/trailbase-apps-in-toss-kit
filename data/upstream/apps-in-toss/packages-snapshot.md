@@ -1,11 +1,11 @@
 # Apps in Toss Upstream Package Snapshot
 
-- Fetched at: 2026-12-04T01:58:08.341Z
+- Fetched at: 2026-12-11T16:20:03.469Z
 
 Discovery only. Reviewed reference versions are maintained in docs/en/apps-in-toss-tracking.md.
 
 - `@ait-kit/sdk`: 0.8.0
-- `@apps-in-toss/web-framework`: 3.12.1
+- `@apps-in-toss/web-framework`: 3.13.0
 - `@apps-in-toss/framework`: 2.10.13
 - `@toss/tds-react-native`: 2.0.5
 - `create-granite-app`: 1.0.45
