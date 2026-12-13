@@ -310,7 +310,7 @@ for (const subscription of [false, true]) {
     const adapter = f.make();
     const input = { sku: "sku", processProductGrant: async () => { grants++; return true; } };
     const outcome = subscription ? adapter.subscribe(input) : adapter.purchase(input);
-    await expect(outcome).rejects.toMatchObject({ code: "USER_CANCELED" });
+    await expect(outcome).rejects.toMatchObject({ code: "USER_CANCELED", providerCode: "USER_CANCELED" });
     await expect(outcome).rejects.not.toThrow("PRIVATE-CANARY");
     expect(cleanup).toBe(1);
     expect(await grant({ orderId: "late" })).toBe(false);
@@ -324,5 +324,14 @@ test("an error after a grant started remains eligible for purchase recovery", as
     options.onError({code:"USER_CANCELED"});
     return () => {};
   });
-  await expect(f.make().purchase({sku:"sku",processProductGrant:async()=>true})).rejects.toMatchObject({code:"SDK_ERROR"});
+  await expect(f.make().purchase({sku:"sku",processProductGrant:async()=>true})).rejects.toMatchObject({code:"SDK_ERROR",providerCode:"USER_CANCELED"});
+});
+test("a purchase SDK error keeps its provider code and drops anything else", async () => {
+  for (const [error, providerCode] of [[{code:"PRODUCT_NOT_GRANTED_BY_PARTNER"},"PRODUCT_NOT_GRANTED_BY_PARTNER"],[{code:"secret value"},undefined],["PRIVATE-CANARY",undefined]] as const) {
+    const f = fixture();
+    (f.api.IAP as any).createOneTimePurchaseOrder = available((options: any) => { options.onError(error); return () => {}; });
+    const outcome = f.make().purchase({sku:"sku",processProductGrant:async()=>true});
+    await expect(outcome).rejects.toMatchObject({code:"SDK_ERROR"});
+    expect((await outcome.catch(e => e)).providerCode).toBe(providerCode);
+  }
 });

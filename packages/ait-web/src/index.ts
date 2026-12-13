@@ -252,7 +252,7 @@ function purchaseFlow(operation: string, timeout: number, grant: WebPurchaseOpti
     let grantOrderId: string | undefined;
     let grantSubscriptionId: string | undefined;
     let pendingGrant: Promise<boolean> | undefined;
-    const fail = (code: WebAdapterErrorCode) => { if (active) { active = false; reject(new WebAdapterError(code, operation)); } };
+    const fail = (code: WebAdapterErrorCode, providerCode?: string) => { if (active) { active = false; reject(new WebAdapterError(code, operation, providerCode)); } };
     const finish = (granted: boolean) => {
       if (!active) return;
       if (!granted) { fail("SDK_ERROR"); return; }
@@ -294,7 +294,7 @@ function purchaseFlow(operation: string, timeout: number, grant: WebPurchaseOpti
         // A paid or ambiguous order still needs the consumer's recovery flow.
         const canceled = !grantOrderId && !candidate && error !== null &&
           typeof error === "object" && "code" in error && error.code === "USER_CANCELED";
-        fail(canceled ? "USER_CANCELED" : "SDK_ERROR");
+        fail(canceled ? "USER_CANCELED" : "SDK_ERROR", sdkProviderCode(error));
       },
     }); } catch (error) { active = false; throw error; }
     // Always provide a disposer to stop late new grants after timeout, including
