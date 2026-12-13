@@ -65,6 +65,38 @@ test("real sandbox login is preserved and SDK failures never fabricate identitie
   await expect(adapter.anonymousHash()).rejects.toMatchObject({ code: "INVALID_RESULT" });
 });
 
+test("login keeps the SDK's own failure code and reports a closed consent screen as a cancellation", async () => {
+  const f = fixture(); const adapter = f.make();
+  const failWith = (fields: Record<string, unknown>) => {
+    f.api.TossAuth.login = async () => { throw Object.assign(new Error("PRIVATE-CANARY message"), fields); };
+  };
+  // Toss 5.288.0+ names a closed consent screen LOGIN_NOT_COMPLETED; older apps use LOGIN_CODE_NOT_EXIST.
+  for (const [fields, provider] of [[{ errorCode: "LOGIN_NOT_COMPLETED" }, "LOGIN_NOT_COMPLETED"], [{ code: "LOGIN_CODE_NOT_EXIST" }, "LOGIN_CODE_NOT_EXIST"]] as const) {
+    failWith(fields);
+    await expect(adapter.login()).rejects.toMatchObject({ name: "WebAdapterError", code: "USER_CANCELED", operation: "login", providerCode: provider });
+  }
+  failWith({ errorCode: "LOGIN_NETWORK_ERROR", code: "BRIDGE" });
+  await expect(adapter.login()).rejects.toMatchObject({ code: "SDK_ERROR", providerCode: "LOGIN_NETWORK_ERROR" });
+  failWith({ code: "APP_BRIDGE_THROTTLED" });
+  await expect(adapter.login()).rejects.toMatchObject({ code: "SDK_ERROR", providerCode: "APP_BRIDGE_THROTTLED" });
+  // Anything that is not an uppercase identifier is dropped, never echoed.
+  for (const fields of [{ code: "user@example.com" }, { errorCode: "lowercase_code" }, { code: 42 }, {}]) {
+    failWith(fields);
+    try { await adapter.login(); throw new Error("expected error"); } catch (error) {
+      expect(error).toMatchObject({ code: "SDK_ERROR" });
+      expect((error as { providerCode?: string }).providerCode).toBeUndefined();
+      expect(String(error)).not.toContain("PRIVATE-CANARY");
+      expect(String(error)).not.toContain("example.com");
+    }
+  }
+});
+
+test("notification agreement failures keep the SDK's own code", async () => {
+  const f = fixture();
+  f.api.Notification.requestAgreement = available((options: any) => { options.onError(Object.assign(new Error("PRIVATE-CANARY"), { code: "AGREEMENT_FAILED" })); return () => {}; });
+  await expect(f.make().requestNotificationAgreement("template")).rejects.toMatchObject({ code: "SDK_ERROR", providerCode: "AGREEMENT_FAILED" });
+});
+
 test("per-method availability rejects before invoking a native feature", async () => {
   const f = fixture(); let calls = 0;
   f.api.User.getAnonymousKey = available(async () => { calls++; return { type: "HASH", hash: "unexpected" }; }, false);
@@ -278,7 +310,7 @@ for (const subscription of [false, true]) {
     const adapter = f.make();
     const input = { sku: "sku", processProductGrant: async () => { grants++; return true; } };
     const outcome = subscription ? adapter.subscribe(input) : adapter.purchase(input);
-    await expect(outcome).rejects.toMatchObject({ code: "USER_CANCELED" });
+    await expect(outcome).rejects.toMatchObject({ code: "USER_CANCELED", providerCode: "USER_CANCELED" });
     await expect(outcome).rejects.not.toThrow("PRIVATE-CANARY");
     expect(cleanup).toBe(1);
     expect(await grant({ orderId: "late" })).toBe(false);
@@ -292,5 +324,14 @@ test("an error after a grant started remains eligible for purchase recovery", as
     options.onError({code:"USER_CANCELED"});
     return () => {};
   });
-  await expect(f.make().purchase({sku:"sku",processProductGrant:async()=>true})).rejects.toMatchObject({code:"SDK_ERROR"});
+  await expect(f.make().purchase({sku:"sku",processProductGrant:async()=>true})).rejects.toMatchObject({code:"SDK_ERROR",providerCode:"USER_CANCELED"});
+});
+test("a purchase SDK error keeps its provider code and drops anything else", async () => {
+  for (const [error, providerCode] of [[{code:"PRODUCT_NOT_GRANTED_BY_PARTNER"},"PRODUCT_NOT_GRANTED_BY_PARTNER"],[{code:"secret value"},undefined],["PRIVATE-CANARY",undefined]] as const) {
+    const f = fixture();
+    (f.api.IAP as any).createOneTimePurchaseOrder = available((options: any) => { options.onError(error); return () => {}; });
+    const outcome = f.make().purchase({sku:"sku",processProductGrant:async()=>true});
+    await expect(outcome).rejects.toMatchObject({code:"SDK_ERROR"});
+    expect((await outcome.catch(e => e)).providerCode).toBe(providerCode);
+  }
 });

@@ -9,11 +9,30 @@ export type WebConsentedDataOptions = Parameters<Sdk["User"]["getConsentedData"]
 export type WebConsentedData = Awaited<ReturnType<Sdk["User"]["getConsentedData"]>>;
 export type WebAdapterErrorCode = "INVALID_INPUT" | "UNSUPPORTED" | "SDK_ERROR" | "INVALID_RESULT" | "TIMEOUT" | "USER_CANCELED";
 export class WebAdapterError extends Error {
-  constructor(public readonly code: WebAdapterErrorCode, public readonly operation: string) {
+  /**
+   * `providerCode` is the SDK's own error code (for example
+   * `LOGIN_NETWORK_ERROR`) when it is an uppercase identifier. Free-text SDK
+   * messages are never kept.
+   */
+  constructor(public readonly code: WebAdapterErrorCode, public readonly operation: string, public readonly providerCode?: string) {
     super(`Apps in Toss Web ${operation}: ${code}`);
     this.name = "WebAdapterError";
   }
 }
+/** The SDK error's `errorCode` or `code` when it is an uppercase identifier, else undefined. */
+export function sdkProviderCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  for (const key of ["errorCode", "code"]) {
+    const value = (error as Record<string, unknown>)[key];
+    if (typeof value === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(value)) return value;
+  }
+  return undefined;
+}
+/**
+ * `TossAuth.login` codes for a consent screen closed without agreeing:
+ * `LOGIN_NOT_COMPLETED` from Toss 5.288.0, `LOGIN_CODE_NOT_EXIST` before it.
+ */
+const LOGIN_CANCEL_CODES = new Set(["LOGIN_NOT_COMPLETED", "LOGIN_CODE_NOT_EXIST"]);
 export interface WebNotificationAgreement {
   result: NotificationAgreementResult;
   status: "OPTED_IN" | "OPTED_OUT";
@@ -61,7 +80,7 @@ export function createAppsInTossWebAdapter({ appKey, loadSdk = () => import("@ap
       : new WebAdapterError("SDK_ERROR", operation);
   async function invoke<T>(operation: string, action: (api: AppsInTossWebSdk) => T | Promise<T>): Promise<T> {
     try { return await action(await sdk()); }
-    catch (error) { throw error instanceof WebAdapterError ? error : new WebAdapterError("SDK_ERROR", operation); }
+    catch (error) { throw error instanceof WebAdapterError ? error : new WebAdapterError("SDK_ERROR", operation, sdkProviderCode(error)); }
   }
   const storageKey = (key: string) => `${appKey}.${requiredText(key, "storage key", 256)}`;
   // Storage delegated to @ait-kit/sdk's WebView storage adapter (lazy module
@@ -114,7 +133,13 @@ export function createAppsInTossWebAdapter({ appKey, loadSdk = () => import("@ap
     },
     async login(): Promise<AppsInTossLoginResult> {
       return invoke("login", async api => {
-        const result = await required(api.TossAuth?.login, "login")();
+        const run = required(api.TossAuth?.login, "login");
+        let result: Awaited<ReturnType<typeof run>>;
+        try { result = await run(); }
+        catch (error) {
+          const providerCode = sdkProviderCode(error);
+          throw new WebAdapterError(providerCode && LOGIN_CANCEL_CODES.has(providerCode) ? "USER_CANCELED" : "SDK_ERROR", "login", providerCode);
+        }
         if (!result || typeof result.authorizationCode !== "string" || !result.authorizationCode.trim() ||
             typeof result.referrer !== "string" || !result.referrer.trim() || result.referrer.length > 64) throw new WebAdapterError("INVALID_RESULT", "login");
         // SANDBOX remains a real one-time code; always exchange through the backend.
@@ -227,7 +252,7 @@ function purchaseFlow(operation: string, timeout: number, grant: WebPurchaseOpti
     let grantOrderId: string | undefined;
     let grantSubscriptionId: string | undefined;
     let pendingGrant: Promise<boolean> | undefined;
-    const fail = (code: WebAdapterErrorCode) => { if (active) { active = false; reject(new WebAdapterError(code, operation)); } };
+    const fail = (code: WebAdapterErrorCode, providerCode?: string) => { if (active) { active = false; reject(new WebAdapterError(code, operation, providerCode)); } };
     const finish = (granted: boolean) => {
       if (!active) return;
       if (!granted) { fail("SDK_ERROR"); return; }
@@ -269,7 +294,7 @@ function purchaseFlow(operation: string, timeout: number, grant: WebPurchaseOpti
         // A paid or ambiguous order still needs the consumer's recovery flow.
         const canceled = !grantOrderId && !candidate && error !== null &&
           typeof error === "object" && "code" in error && error.code === "USER_CANCELED";
-        fail(canceled ? "USER_CANCELED" : "SDK_ERROR");
+        fail(canceled ? "USER_CANCELED" : "SDK_ERROR", sdkProviderCode(error));
       },
     }); } catch (error) { active = false; throw error; }
     // Always provide a disposer to stop late new grants after timeout, including
@@ -289,7 +314,7 @@ function eventResult<T>(operation: string, timeout: number, subscribe: (resolve:
       if (settled) return;
       settled = true; clearTimeout(timer); dispose();
       if (ok) resolve(value as T);
-      else reject(value instanceof WebAdapterError ? value : new WebAdapterError("SDK_ERROR", operation));
+      else reject(value instanceof WebAdapterError ? value : new WebAdapterError("SDK_ERROR", operation, sdkProviderCode(value)));
     };
     const timer = setTimeout(() => finish(false, new WebAdapterError("TIMEOUT", operation)), timeout);
     try {

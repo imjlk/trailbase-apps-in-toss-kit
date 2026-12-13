@@ -17,7 +17,7 @@ See the [official user-information guide](https://developers-apps-in-toss.toss.i
 
 `@trailbase-apps-in-toss-kit/ait-web` is a source-consumed WebView adapter for
 `@apps-in-toss/web-framework >=3.4.0 <4`. The consumer owns that SDK dependency.
-The kit installs 3.10.0 only for development type/bundle verification. Existing RN
+The kit installs 3.13.0 only for development type/bundle verification. Existing RN
 consumers can keep using `ait-rn` and `@apps-in-toss/framework` 2.x, but `ait-rn` is
 in maintenance mode; see [RN to WebView migration](webview-migration.md).
 
@@ -65,7 +65,7 @@ For example (keep the consumer's other dependencies and workspace entries):
     "vendor/trailbase-apps-in-toss-kit/packages/trailbase-client"
   ],
   "dependencies": {
-    "@apps-in-toss/web-framework": "3.10.0",
+    "@apps-in-toss/web-framework": "3.13.0",
     "@trailbase-apps-in-toss-kit/ait-web": "workspace:*",
     "@trailbase-apps-in-toss-kit/trailbase-client": "workspace:*"
   }
@@ -137,6 +137,14 @@ Legacy proxy verification checks that key's validity only, not caller ownership;
 public authentication requires the fresh code exchange described above. It never
 invents a dev identity. `login()` preserves the one-time SDK
 result so the backend can complete the real login exchange.
+
+A consent screen closed without agreeing rejects `login()` with `USER_CANCELED`
+(SDK `LOGIN_NOT_COMPLETED` from Toss 5.288.0, `LOGIN_CODE_NOT_EXIST` before it);
+other failures stay `SDK_ERROR`. Every adapter error keeps the SDK's own code in
+`providerCode` when it is an uppercase identifier (for example
+`LOGIN_NETWORK_ERROR` or `APP_BRIDGE_THROTTLED`), so a consumer can tell a
+cancellation from a network or server failure. SDK messages are never kept, and
+the error `message` stays a technical string: show players your own copy.
 
 ## Agreements and purchases
 
