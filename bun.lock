@@ -7,7 +7,7 @@
       "devDependencies": {
         "@apps-in-toss/framework": "2.10.13",
         "@apps-in-toss/framework-min-supported": "npm:@apps-in-toss/framework@2.10.10",
-        "@apps-in-toss/web-framework": "3.10.0",
+        "@apps-in-toss/web-framework": "3.13.0",
         "@types/node": "24",
         "typescript": "7.0.2",
       },
@@ -112,7 +112,7 @@
 
     "@apps-in-toss/analytics": ["@apps-in-toss/analytics@2.10.13", "", { "peerDependencies": { "@granite-js/native": "*", "@granite-js/react-native": "*", "@types/react": "*", "brick-module": "*", "react": "*", "react-native": "*" } }, "sha512-MuF/GsTsmSzx/6BzjrzNxMa6a9saOdko6tEZebzGOqGJkAJp/XNwjKp9hEwzyqqOBOStSTq4HZ+/UewQ/si8HA=="],
 
-    "@apps-in-toss/cli": ["@apps-in-toss/cli@3.10.0", "", { "dependencies": { "@apps-in-toss/ait-format": "1.0.0", "@clack/prompts": "^1.3.0", "c12": "3.3.4", "clipanion": "^4.0.0-rc.4", "jscodeshift": "^17.1.2", "picocolors": "^1.1.1", "uuidv7": "^1.2.1" }, "bin": { "ait": "dist/index.js" } }, "sha512-rqtMfOat591nAmSFb2G/tVuuh3bLIRud0hewjR1G+g7W+IhCus86V5nAaoVvuG2MTmOx0d6qcDaJP3JgK1nwgg=="],
+    "@apps-in-toss/cli": ["@apps-in-toss/cli@3.13.0", "", { "dependencies": { "@apps-in-toss/ait-format": "1.0.0", "@clack/prompts": "^1.3.0", "c12": "3.3.4", "clipanion": "^4.0.0-rc.4", "jscodeshift": "^17.1.2", "picocolors": "^1.1.1", "uuidv7": "^1.2.1" }, "bin": { "ait": "dist/index.js" } }, "sha512-6r934ZaZ0Q30gDuRpkdVyDeyViL9MiTop7C2v7OYwIN27S+nY5fq/ENAwIQF+lqba9z0YkWW8LUioKyyvhlZxQ=="],
 
     "@apps-in-toss/framework": ["@apps-in-toss/framework@2.10.13", "", { "dependencies": { "@apps-in-toss/analytics": "2.10.13", "@apps-in-toss/native-modules": "2.10.13", "@apps-in-toss/plugins": "2.10.13", "@apps-in-toss/react-native-cli": "2.10.13", "@apps-in-toss/types": "2.10.13", "@apps-in-toss/user-scripts": "^2.10.13", "es-hangul": "^2.3.2" }, "peerDependencies": { "@granite-js/native": "*", "@granite-js/react-native": "*", "@toss/tds-react-native": ">=2.0.0", "@types/react": "*", "brick-module": "*", "react": "*", "react-native": "*" }, "bin": { "ait": "./bin/ait.js" } }, "sha512-XNoA0hfXTMfh2+gFVAkLLvOXc5/aq2iL7GE0mKz/0hUL4Esj0GhDyshicngOzoD6LdlDh9uAIe9PsAXop58o1Q=="],
 
@@ -132,7 +132,7 @@
 
     "@apps-in-toss/web-config": ["@apps-in-toss/web-config@2.10.13", "", { "dependencies": { "@babel/core": "7.23.9", "@babel/traverse": "^7.26.9", "@babel/types": "^7.26.9", "@granite-js/utils": "1.0.20", "cosmiconfig": "^9.0.0", "cosmiconfig-typescript-loader": "^5.1.0" } }, "sha512-LcUKKZ47Dvi7yugs8HUtP5/oVck4UiAUi3EYPEbtN9TCG+cS2Zv4ORhUP32xZYRkuBW0bMkeUhWxG4/fZWzxDw=="],
 
-    "@apps-in-toss/web-framework": ["@apps-in-toss/web-framework@3.10.0", "", { "dependencies": { "@apps-in-toss/cli": "3.10.0", "@webview-bridge/web": "1.7.10", "semver": "^7.8.5", "valibot": "^1.4.2" }, "bin": { "ait": "bin/ait.js" } }, "sha512-ikqqAJ4C0MFxdPuBiIDEr3JA64ZHwsbD+tXBGvzR6cgwGipwAC8yS2bKTzsYgiD1Bwz+cpXBqt31284c8cgyKQ=="],
+    "@apps-in-toss/web-framework": ["@apps-in-toss/web-framework@3.13.0", "", { "dependencies": { "@apps-in-toss/cli": "3.13.0", "@webview-bridge/web": "1.9.0", "semver": "^7.8.5", "valibot": "^1.4.2" }, "bin": { "ait": "bin/ait.js" } }, "sha512-uTSySQGMJ7jSpX3vN9IYIWEVI2nzBOUTL7uyxxHZhRCqAnjuUr22IroxJCmOxbW2DDhGg9IGvEigmEasp3IgQA=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.27.1", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.27.1", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-cjQ7ZlQ0Mv3b47hABuTevyTuYN4i+loJKGeV9flcCgIK37cCXRh+L1bd3iBHlynerhQ7BhCkn2BPbQUL+rGqFg=="],
 
@@ -988,11 +988,11 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@webview-bridge/types": ["@webview-bridge/types@1.7.10", "", {}, "sha512-s5JfIzkKo6SIMErw1u/UVHM8/rh4kRAuaQPeSk3iXH2momsv4GFY9U3NKUr+Wq2V4Nalrzx0dNxqFad6UcvX/Q=="],
+    "@webview-bridge/types": ["@webview-bridge/types@1.9.0", "", {}, "sha512-/dWwGJHPJxW8gMzh31kacVfBsM1xbZHKksnpFGdyjmNZq5aKPODYih8Mk4HSyhgZpTlPU7M53pmixyN0eDcyaQ=="],
 
-    "@webview-bridge/utils": ["@webview-bridge/utils@1.7.10", "", {}, "sha512-otH5LE6P7F3nVZUqgxVcmNVsMioZBx6l+Djyl1cNwIBL3607b4Y5V1mt8lTSu6byCly2ADx6kxM2oldxBvgZzw=="],
+    "@webview-bridge/utils": ["@webview-bridge/utils@1.9.0", "", {}, "sha512-Hpb3lq0GmS2NGCjeWmX21qS7PWWG+oSHptAwFoqjQh+h7gjHnbA18oi/ZRsomZZuoO4/35Mur15IDtchPPGvrg=="],
 
-    "@webview-bridge/web": ["@webview-bridge/web@1.7.10", "", { "dependencies": { "@webview-bridge/types": "1.7.10", "@webview-bridge/utils": "1.7.10" } }, "sha512-E38r69W13RwizgtbQwMh7qf6Fk3VW0YzeasYpx7+RhNSufegCrIAtwEaGHLNJsnu2X0Od38gNOI4iWtTOSpFdg=="],
+    "@webview-bridge/web": ["@webview-bridge/web@1.9.0", "", { "dependencies": { "@webview-bridge/types": "1.9.0", "@webview-bridge/utils": "1.9.0" } }, "sha512-qsAEEwLPv0A96kK/znJ1D8U3d62U4zwjNvt+G/NT+gUfcg1jln7SqVoUNe6QL6Qrco/h9N2jS19QWPlP/Y4Xaw=="],
 
     "abort-controller": ["abort-controller@3.0.0", "", { "dependencies": { "event-target-shim": "^5.0.0" } }, "sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg=="],
 

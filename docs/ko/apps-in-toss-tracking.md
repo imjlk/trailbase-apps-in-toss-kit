@@ -45,7 +45,7 @@ SDK, Granite runtime, TDS package를 vendoring하지 않습니다. 해당 depend
   identity seed가 아닙니다.
 - 비게임 mini-app은 TDS를 반드시 사용해야 합니다. 게임에서는 TDS가 선택 사항입니다.
 - 신규 React Native mini-app은 Granite 용어와 framework 1.0 이상을 기준으로 합니다.
-- Apps in Toss SDK 3.x는 현재 `@apps-in-toss/web-framework@3.10.0`을 사용하는 WebView
+- Apps in Toss SDK 3.x는 현재 `@apps-in-toss/web-framework@3.13.0`을 사용하는 WebView
   프로젝트 대상입니다. 이 저장소가 참조하는 React Native
   `@apps-in-toss/framework`의 업데이트 대상과 섞지 않습니다.
 - Framework 1.0 이상에서는 `@toss/tds-react-native`를 사용합니다. Legacy framework에서는
@@ -99,6 +99,26 @@ root `package.json`과 영문/국문 reference의 일치를 검사합니다. 새
 검토 버전을 자동으로 올리거나 감지 전용 PR을 실패시키지 않습니다.
 
 ## 최근 검토한 SDK 변경
+
+2026-12-13 기준 WebView `3.13.0`을 검토했습니다(3.11.0, 3.12.0~3.12.2 포함). 루트 개발
+의존성과 lockfile이 이 버전을 쓰며 WebView peer 하한 `3.4.0`은 유지합니다. 이 릴리스들은
+API를 추가하고 이름을 deprecated로 표시할 뿐 제거하지 않습니다.
+
+- 3.11.0은 `Device.getFoldableDisplayInfo`, `Device.subscribeHingeState`를 추가하고
+  WebView 브릿지를 1.9.0으로 올립니다.
+- 3.12.0은 `Transfer.request`, `Transfer.getResult`, `Transfer.bankCodes`,
+  `Environment.openAppUpdateDialog`를 추가합니다. 3.12.1과 3.12.2는 CLI만 따라갑니다.
+- 3.13.0은 `Device.subscribeGyroscope`, `Device.subscribeGravity`, `Device.openScanner`,
+  `Screen.setBrightness`/`getBrightness`를 추가합니다. 광고를 `Ads`로 묶고
+  (`Ads.loadFullScreenAd`, `Ads.showFullScreenAd`, 배너 멤버) 함수형
+  `loadFullScreenAd`/`showFullScreenAd`, `TossAds` 배너 이름, `GoogleAdMob`을 deprecated로
+  표시합니다. deprecated 이름은 계속 동작합니다. `Environment.isMinVersionSupported`와
+  `getAppsInTossGlobals`가 멤버로 추가됩니다. kit의 전면 광고 바인딩은 아직 함수형 이름을
+  쓰므로 `Ads`로 옮기는 일은 필수가 아닌 후속 변경입니다.
+
+토스 로그인 가이드에 따르면 `TossAuth.login`은 동의 화면을 닫으면 토스 5.288.0부터
+`LOGIN_NOT_COMPLETED`(그 전에는 `LOGIN_CODE_NOT_EXIST`)를 보냅니다. 어댑터는 둘 다
+`USER_CANCELED`로 바꾸고 SDK 코드를 `providerCode`에 보존합니다.
 
 2026-11-12 기준 WebView `3.10.0`을 검토했습니다. RN `2.10.13`과 Granite reference
 패키지 `1.0.45`는 여전히 최신 배포 버전이며 2026-10-29 검토 이후 바뀌지 않았습니다.

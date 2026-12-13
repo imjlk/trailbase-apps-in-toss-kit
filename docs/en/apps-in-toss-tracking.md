@@ -48,7 +48,7 @@ only after app-level smoke tests.
 - New React Native mini-apps should use Granite terminology and framework 1.0 or
   newer.
 - Apps in Toss SDK 3.x currently applies to WebView projects through
-  `@apps-in-toss/web-framework@3.10.0`; it is not an upgrade target for this
+  `@apps-in-toss/web-framework@3.13.0`; it is not an upgrade target for this
   repository's React Native `@apps-in-toss/framework` reference.
 - Framework 1.0 and newer should use `@toss/tds-react-native`; legacy framework
   versions used `@toss-design-system/react-native`.
@@ -106,6 +106,29 @@ discovered npm versions; these markers record reviewed references. Use
 not automatically raise the reviewed version or fail a detection-only PR.
 
 ## Latest Reviewed SDK Delta
+
+Reviewed on 2026-12-13: WebView `3.13.0` (through 3.11.0, 3.12.0-3.12.2).
+The root development dependency and lockfile use it; the WebView peer floor
+`3.4.0` is unchanged. These releases add APIs and deprecate names; none removes
+one.
+
+- 3.11.0 adds `Device.getFoldableDisplayInfo` and `Device.subscribeHingeState`
+  and moves the WebView bridge to 1.9.0.
+- 3.12.0 adds `Transfer.request`, `Transfer.getResult`, `Transfer.bankCodes` and
+  `Environment.openAppUpdateDialog`. 3.12.1 and 3.12.2 only follow the CLI.
+- 3.13.0 adds `Device.subscribeGyroscope`, `Device.subscribeGravity`,
+  `Device.openScanner` and `Screen.setBrightness`/`getBrightness`. It groups ads
+  under `Ads` (`Ads.loadFullScreenAd`, `Ads.showFullScreenAd`, banner members)
+  and deprecates the functional `loadFullScreenAd`/`showFullScreenAd`, the
+  `TossAds` banner names and `GoogleAdMob`; the deprecated names keep working.
+  `Environment.isMinVersionSupported` and `getAppsInTossGlobals` become members.
+  The kit's full-screen ad binding still calls the functional names, so moving
+  it to `Ads` is a later change, not a requirement.
+
+`TossAuth.login` reports a closed consent screen as `LOGIN_NOT_COMPLETED` from
+Toss 5.288.0 (`LOGIN_CODE_NOT_EXIST` before it), per the Apps in Toss login
+guide. The adapter maps both to `USER_CANCELED` and keeps SDK codes in
+`providerCode`.
 
 Reviewed on 2026-11-12: WebView `3.10.0`. RN `2.10.13` and Granite reference
 packages `1.0.45` are still the latest published versions and are unchanged

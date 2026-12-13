@@ -17,7 +17,7 @@
 
 `@trailbase-apps-in-toss-kit/ait-web`은 `@apps-in-toss/web-framework >=3.4.0 <4`용
 소스 소비형 WebView 어댑터입니다. SDK 의존성은 소비 앱이 소유하고 kit은 개발용 타입·번들
-검증에만 3.10.0을 설치합니다. 기존 RN 소비 앱은 `ait-rn`과
+검증에만 3.13.0을 설치합니다. 기존 RN 소비 앱은 `ait-rn`과
 `@apps-in-toss/framework` 2.x를 계속 쓸 수 있지만 `ait-rn`은 유지보수 모드입니다.
 [RN에서 WebView로 마이그레이션](webview-migration.md)을 참고하세요.
 
@@ -64,7 +64,7 @@ Bun으로 소스 패키지를 소비할 때는 사용할 패키지를 소비 앱
     "vendor/trailbase-apps-in-toss-kit/packages/trailbase-client"
   ],
   "dependencies": {
-    "@apps-in-toss/web-framework": "3.10.0",
+    "@apps-in-toss/web-framework": "3.13.0",
     "@trailbase-apps-in-toss-kit/ait-web": "workspace:*",
     "@trailbase-apps-in-toss-kit/trailbase-client": "workspace:*"
   }
@@ -130,6 +130,13 @@ spread 형태를 잡았지만 컴파일 성공이나 소스 수준 검사만으�
 추가합니다. 기존 프록시 검증은 키의 유효성만 검사하며 호출자의 소유권을 증명하지 않습니다.
 공개 인증에는 위의 새 코드 교환이 필요합니다. 개발 식별자를 만들어 대체하지 않습니다.
 `login()`은 서버의 실제 교환에 필요한 SDK 일회성 결과를 유지합니다.
+
+동의하지 않고 약관 화면을 닫으면 `login()`은 `USER_CANCELED`로 거부됩니다(토스 5.288.0부터
+SDK `LOGIN_NOT_COMPLETED`, 그 전에는 `LOGIN_CODE_NOT_EXIST`). 그 밖의 실패는 `SDK_ERROR`로
+남습니다. 모든 어댑터 오류는 SDK 자체 코드가 대문자 식별자이면 `providerCode`에 보존합니다
+(예: `LOGIN_NETWORK_ERROR`, `APP_BRIDGE_THROTTLED`). 그래서 소비 앱이 취소와 네트워크·서버
+실패를 구분할 수 있습니다. SDK 메시지는 보존하지 않으며, 오류 `message`는 기술 문자열이므로
+이용자에게는 앱의 문구를 보여 주세요.
 
 ## 동의와 결제
 
