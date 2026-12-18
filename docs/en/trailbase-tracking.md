@@ -17,10 +17,10 @@ inputs.
 These values are policy values for this kit.
 
 - Kit minimum supported TrailBase server: `TBD`
-- Last verified TrailBase server: `0.37.3`
-- Last verified TrailBase release date: `2026-12-03`
-- Upstream latest TrailBase server: `0.37.3`
-- Upstream latest TrailBase release date: `2026-12-03`
+- Last verified TrailBase server: `0.38.0`
+- Last verified TrailBase release date: `2026-12-16`
+- Upstream latest TrailBase server: `0.38.0`
+- Upstream latest TrailBase release date: `2026-12-16`
 - Upstream Rust MSRV/MVRV from release notes: `1.93`
 - Upstream Rust toolchain from release notes: `1.95`
 
@@ -31,7 +31,7 @@ The manual server compatibility values are mirrored in
 `data/trailbase-compat-policy.json`. That file is intentionally not generated
 from the upstream latest release, because latest upstream and supported-by-this-kit
 are different signals.
-TrailBase `0.37.3` is now the last version verified with the disposable kit
+TrailBase `0.38.0` is now the last version verified with the disposable kit
 WASM/auth/Record API/SSE fixture and the analytics multi-database smoke. Run
 `bun run trailbase:wasm:smoke` and
 `bun scripts/smoke-trailbase-analytics-multidb.mjs` to reproduce it with Docker.
@@ -54,7 +54,7 @@ After pulling a new `.mise.toml`, run `mise trust` once for this checkout, then
 ## Renovate-Tracked Upstream Versions
 
 <!-- renovate: datasource=github-releases depName=trailbaseio/trailbase extractVersion=^v(?<version>.*)$ versioning=semver -->
-- `trailbase-server-github-release`: `0.37.3`
+- `trailbase-server-github-release`: `0.38.0`
 
 <!-- renovate: datasource=crate depName=trailbase-wasm versioning=cargo -->
 - `trailbase-wasm`: `0.6.1`
@@ -63,7 +63,7 @@ After pulling a new `.mise.toml`, run `mise trust` once for this checkout, then
 - `trailbase-client`: `0.10.1`
 
 <!-- renovate: datasource=npm depName=trailbase versioning=npm -->
-- `trailbase-js-client`: `0.14.1`
+- `trailbase-js-client`: `0.14.4`
 
 If you edit these Renovate marker blocks or `renovate.json`, validate the
 configuration with `bun run renovate:validate`. The command installs the
@@ -86,9 +86,9 @@ be committed as a dependency.
   for compatibility with older servers such as `0.28.6`; switch the runtime
   command only after the minimum supported server is raised past versions that
   lack `--depot`.
-- The latest Rust client is `0.10.1`, the latest JS client is `0.14.1`, and
+- The latest Rust client is `0.10.1`, the latest JS client is `0.14.4`, and
   `trailbase-wasm` is now `0.6.1`. The kit's optional JS peer range
-  `>=0.12.1 <1` already admits `0.14.1`.
+  `>=0.12.1 <1` already admits `0.14.4`.
 
 ## Release Watch Outputs
 
@@ -132,10 +132,10 @@ node vendor/trailbase-apps-in-toss-kit/scripts/check-trailbase-version-policy.mj
   --compose docker-compose.yml
 
 node vendor/trailbase-apps-in-toss-kit/scripts/check-trailbase-version-policy.mjs \
-  --image trailbase/trailbase:0.37.3
+  --image trailbase/trailbase:0.38.0
 
 CI_STRICT=1 node vendor/trailbase-apps-in-toss-kit/scripts/check-trailbase-version-policy.mjs \
-  --version 0.37.3
+  --version 0.38.0
 ```
 
 In non-strict mode the script warns and exits successfully. In strict mode it
@@ -176,7 +176,7 @@ run the application's own smoke tests before rollout.
 TrailBase `0.34.0` changes relative `ATTACH DATABASE` paths in the asynchronous
 WASM SQL host from the process working directory to `<depot>/data` and disallows
 parent-directory references. `Transaction::execute` still runs attachment through
-SQLite directly through `0.37.3`, using the process working directory for relative
+SQLite directly through `0.38.0`, using the process working directory for relative
 paths. Check the SQL API before changing a bound fallback path; see the
 [analytics fallback initializer](analytics.md) for the API distinction and
 upstream source references. The kit's smokes do not attach a database from WASM,
@@ -205,7 +205,7 @@ only after the consumer's pinned server includes it.
 
 TrailBase 0.32 changed the component interface. This checkout now builds with
 `trailbase-wasm` 0.6.1 and must be deployed together with a compatible server;
-0.37.3 is the verified pairing. Rebuild all consumer Rust components and update
+0.38.0 is the verified pairing. Rebuild all consumer Rust components and update
 the first-party auth-ui component following the upstream component instructions.
 Keep a consumer on its previous kit/server pair until that coordinated migration
 is ready. The unchanged TBD minimum policy is not a claim that new components run
@@ -223,7 +223,7 @@ remain the token authority.
 The reviewed upstream delta also includes nested JSON subscription fixes in
 0.31.3, recycled Rust guest state and auth-ui metadata changes in 0.32, stronger
 refresh-token entropy and OAuth/cookie fixes in 0.33, admin UI/SQL tooling
-changes through 0.33.14, and the 0.33.15–0.37.3 changes in this section. No Postgres
+changes through 0.33.14, and the 0.33.15–0.38.0 changes in this section. No Postgres
 compatibility claim is added; this kit's SQL and integration smoke remain
 SQLite-based. Keep request/user state out of global Rust guest caches because
 guest instances may serve multiple requests.
@@ -254,3 +254,7 @@ None of the `0.36` releases change the Rust MSRV/MVRV (`1.93`) or toolchain (`1.
 `0.37.0` adds early multi-tenancy. A tenant template (`tenant_templates` in `config.textproto`, migrations under `<depot>/templates/<name>`) defines a schema, and a Record API with `tenant_template` routes each signed-in member to a separate database per tenant at `<depot>/data/<template>/<tenant-id>.db`. The config change is additive (`Config.tenant_templates` and `RecordApiConfig.tenant_template`), and kit templates use neither. Upstream lists these limitations: no foreign keys across databases, no Admin UI for template migrations or memberships, no hot reload of template migrations, no Postgres, and not every client library can sign in with a tenant yet. `0.37.1` rejects protocol-relative URIs in `?redirect_to=`. Kit code passes no `redirect_to`; consumers that send their own auth redirect targets should use absolute or path-only URLs. `0.37.2` re-enables the default features of the `regex` crate to fix version parsing. `0.37.3` adds change subscriptions for multi-tenant APIs and updates dependencies for security advisories.
 
 From `0.36.2` to `0.37.3` the upstream diff touches no WASM host, WIT or guest crate sources (the guest crate manifest only bumps dependencies), the Rust MSRV/MVRV (`1.93`) and toolchain (`1.95`) stay the same, and `trailbase-wasm` remains `0.6.1`, so guest components need no rebuild for this step. The verified baseline moved from `0.36.2` to `0.37.3` on 2026-12-06: the disposable WASM smoke (with and without the operations hold), the analytics multi-database smoke and the owned-currency SQL smoke pass against `trailbase/trailbase:0.37.3`. Consumers should move their server pin after their own smoke tests to pick up the security updates in `0.36.3`, `0.37.1` and `0.37.3`. This is not consumer device or production validation, and the kit minimum stays TBD.
+
+`0.37.4` adds an `invalidate_sessions` option to the change-password API that defaults to true, so a password change through the auth API now ends every session of that user (OWASP 3.3.3). Kit helpers write service-principal password hashes through SQL and then sign in through the official login API, so they do not take this path. `0.37.5` consumes the PKCE code verifier on use, fixes re-sending pending verification emails and updates dependencies for security advisories. `0.37.6` rejects record-listing `order` columns that start with `_`, are excluded from the Record API or hold JSON, and updates SQLite to 3.55. Kit packages send no `order` parameter; consumers that sort by such a column must change that query. `0.37.7` adds OAuth account link and unlink flows with a new `oauth_unlink_template` email template, rejects TOTP secret re-registration, consumes OTP codes so they cannot be reused within their TTL, and constrains WASM uninstall paths more strictly. `0.38.0` strips JWTs and email addresses from some auth API logs by moving the email-confirmation token from a path parameter to the `?claim=` query parameter (`/api/auth/v1/verify_email/confirm` and `/api/auth/v1/change_email/confirm`), requires a TOTP code when an MFA account changes its email or username, and fixes cookie removal in some browsers. Kit templates ship no custom email templates, and kit code calls only the login, refresh and logout auth APIs. Consumers with custom verification or change-email templates must build their links with `?claim=`, and consumers that call `change_email` or `change_user` directly must pass a TOTP for MFA accounts.
+
+From `0.37.3` to `0.38.0` the upstream diff touches no WASM host, WIT or guest crate sources (the guest crate manifest only bumps `wit-bindgen`), the Rust MSRV/MVRV (`1.93`) and toolchain (`1.95`) stay the same, and `trailbase-wasm` remains `0.6.1`, so guest components need no rebuild for this step. The verified baseline moved from `0.37.3` to `0.38.0` on 2026-12-18: the disposable WASM smoke (with and without the operations hold), the analytics multi-database smoke, the owned-currency SQL smoke and the functional-ledger SQL smoke pass against `trailbase/trailbase:0.38.0`. Consumers should check the email-template and `order` notes above, then move their server pin after their own smoke tests to pick up the auth hardening in `0.37.4`–`0.38.0`. This is not consumer device or production validation, and the kit minimum stays TBD.
