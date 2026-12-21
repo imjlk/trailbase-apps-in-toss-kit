@@ -1,8 +1,8 @@
 {
-  "latestTrailbaseVersion": "0.37.3",
-  "latestReleaseTag": "v0.37.3",
-  "latestReleasePublishedAt": "2026-12-03T09:55:47Z",
-  "latestReleaseUrl": "https://github.com/trailbaseio/trailbase/releases/tag/v0.37.3",
+  "latestTrailbaseVersion": "0.38.0",
+  "latestReleaseTag": "v0.38.0",
+  "latestReleasePublishedAt": "2026-12-16T19:50:54Z",
+  "latestReleaseUrl": "https://github.com/trailbaseio/trailbase/releases/tag/v0.38.0",
   "rustPolicySource": "CHANGELOG.md",
   "rustPolicySourceVersion": "0.27.0",
   "upstreamMinimumRustVersion": "1.93",
