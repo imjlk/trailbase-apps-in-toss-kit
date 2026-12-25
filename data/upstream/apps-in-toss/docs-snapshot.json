@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-04T01:58:16.439Z",
+  "fetchedAt": "2026-12-25T07:38:24.700Z",
   "documents": [
     {
       "key": "release-notes",
@@ -12,8 +12,8 @@
       "key": "llms",
       "title": "Apps in Toss llms.txt",
       "url": "https://developers-apps-in-toss.toss.im/llms.txt",
-      "sha256": "932b614ce4b9357eb535b9377a14c89eb59aa4087a7b0bb98a95697b15a317da",
-      "bytes": 35941
+      "sha256": "874642d4d9b7db8506b43b8ef016b1822e2bdf8bdd65703b93def014030cd68d",
+      "bytes": 38007
     },
     {
       "key": "react-native-tutorial",
