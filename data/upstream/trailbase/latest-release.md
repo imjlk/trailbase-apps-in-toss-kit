@@ -1,12 +1,11 @@
-# TrailBase v0.37.3
+# TrailBase v0.38.1
 
-- Published at: 2026-12-03T09:55:47Z
-- Release URL: https://github.com/trailbaseio/trailbase/releases/tag/v0.37.3
+- Published at: 2026-12-31T21:21:40Z
+- Release URL: https://github.com/trailbaseio/trailbase/releases/tag/v0.38.1
 
 ## Release notes
 
-- Support change-subscriptions for multi-tenant APIs.
-- Update dependencies. Addresses security advisories.
+- Update Rust and JavaScript dependencies to address security advisories.
 
 
-**Full Changelog**: https://github.com/trailbaseio/trailbase/compare/v0.37.2...v0.37.3
+**Full Changelog**: https://github.com/trailbaseio/trailbase/compare/v0.38.0...v0.38.1
